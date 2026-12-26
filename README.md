@@ -26,9 +26,21 @@ It uses the .NET Framework compiler that already ships with Windows:
 powershell -ExecutionPolicy Bypass -File .\compilar.ps1
 ```
 
+`crear-instalador.ps1` also builds the installer. The version number is at the beginning of `GlyphfallSaver.cs`.
+
 ## Install
 
-Keep `GlyphfallSaver.scr` and the `fonts` folder together in a permanent place, right-click it and choose **Install**.
+1. Download `GlyphfallSaver-…-Setup.exe` from the [latest release](https://github.com/DCastroOlivares/GlyphfallSaver/releases/latest) and open it.
+2. Press **Install**. It needs no administrator rights: it is installed only for your user, with every font except Matrix Code NFI.
+3. Change the mode and the colors from "GlyphfallSaver" in the Start menu.
+
+The installer is not signed, so Windows may warn that it does not recognize the app. To check the file, compare its hash with the one on the release page: `Get-FileHash .\GlyphfallSaver-*-Setup.exe`.
+
+Remove it from *Installed apps* in Windows. That brings back the screensaver you had before and deletes the settings; fonts you added yourself stay in their folder.
+
+### Without the installer
+
+Build it and keep `GlyphfallSaver.scr` and the `fonts` folder together in a permanent place, right-click it and choose **Install**.
 If you move or delete the file, Windows stops showing the screensaver.
 
 ## Options
@@ -85,4 +97,4 @@ This is an unofficial project, not affiliated with or endorsed by Lucasfilm, Dis
 
 ## License
 
-[MIT](LICENSE), for the code only. The fonts belong to their authors and are not covered by this license.
+[MIT](LICENSE) © 2026 Daniel Castro Olivares ([Spanish translation](LICENCIA.md)), for the code only. The fonts belong to their authors and are not covered by this license.

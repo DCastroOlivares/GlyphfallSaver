@@ -6,12 +6,18 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
+
+[assembly: AssemblyTitle("GlyphfallSaver")]
+[assembly: AssemblyProduct("GlyphfallSaver")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Daniel Castro Olivares")]
+[assembly: AssemblyVersion("1.0.0")]
 
 public class Settings
 {

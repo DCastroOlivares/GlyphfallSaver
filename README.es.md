@@ -26,9 +26,21 @@ Usa el compilador de .NET Framework que ya incluye Windows:
 powershell -ExecutionPolicy Bypass -File .\compilar.ps1
 ```
 
+`crear-instalador.ps1` genera además el instalador. El número de versión está al principio de `GlyphfallSaver.cs`.
+
 ## Instalar
 
-Guarda juntos `GlyphfallSaver.scr` y la carpeta `fonts` en un sitio permanente, haz clic derecho sobre el `.scr` y elige **Instalar**.
+1. Descarga `GlyphfallSaver-…-Setup.exe` de la [última versión](https://github.com/DCastroOlivares/GlyphfallSaver/releases/latest) y ábrelo.
+2. Pulsa **Instalar**. No pide permisos de administrador: se instala solo para tu usuario, con todas las fuentes menos Matrix Code NFI.
+3. Cambia el modo y los colores desde «GlyphfallSaver», en el menú Inicio.
+
+El instalador no está firmado, así que Windows puede avisar de que no reconoce la aplicación. Para comprobar el archivo, compara su huella con la que aparece en la página de la versión: `Get-FileHash .\GlyphfallSaver-*-Setup.exe`.
+
+Se quita desde *Aplicaciones instaladas* de Windows. Al quitarlo vuelve el salvapantallas que tenías antes y se borran los ajustes; las fuentes que hayas añadido tú se conservan en su carpeta.
+
+### Sin instalador
+
+Compílalo y guarda juntos `GlyphfallSaver.scr` y la carpeta `fonts` en un sitio permanente, haz clic derecho sobre el `.scr` y elige **Instalar**.
 Si mueves o borras el archivo, Windows deja de mostrar el salvapantallas.
 
 ## Opciones
@@ -86,4 +98,4 @@ Proyecto no oficial, sin relación con Lucasfilm, Disney, Bethesda Softworks ni 
 
 ## Licencia
 
-[MIT](LICENSE), solo para el código. Las fuentes pertenecen a sus autores y no están cubiertas por esta licencia.
+[MIT](LICENSE) © 2026 Daniel Castro Olivares ([traducción al español](LICENCIA.md)), solo para el código. Las fuentes pertenecen a sus autores y no están cubiertas por esta licencia.
