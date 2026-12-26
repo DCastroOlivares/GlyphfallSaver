@@ -28,12 +28,15 @@ public class Settings
     public Color Color = Color.FromArgb(0, 230, 70);
     public Color Background = Color.Black;
     public bool Advanced = false; // simple mode uses one of the presets and keeps the advanced values
-    public int Preset = 0;        // 0 classic code, 1 elvish engraving, 2 hologram, 3 stone runes, 4 retro terminal, 5 hacker, 6 vibe coding
+    public int Preset = 0;        // 0 classic code, 1 elvish engraving, 2 hologram, 3 stone runes, 4 retro terminal, 5 hacker, 6 vibe coding, 7 star chronicle
     public int Direction = 0; // 0 down, 1 up, 2 right, 3 left
-    public int Effect = 0;    // 0 rain, 1 soft "engraving", 2 traced by fire, 3 hologram with a lit backdrop, 4 hologram on a plain one, 5 carved in stone, 6 old terminal, 7 desktop with code windows, 8 desktop with an assistant
+    public int Effect = 0;    // 0 rain, 1 soft "engraving", 2 traced by fire, 3 hologram with a lit backdrop, 4 hologram on a plain one, 5 carved in stone, 6 old terminal, 7 desktop with code windows, 8 desktop with an assistant, 9 text that climbs away among the stars
     public bool Curved = true; // the glass of the old terminal
     public int Windows = 4;    // 1..4, of the two desktops
     public bool VariedColors = true; // there, each kind of word has its color; otherwise, tones of a single one
+    public int Tilt = 5;       // 1..10, how much the text of the chronicle leans back
+    public bool Nebula = true; // behind it, as well as the stars (their number is the density)
+    public int ChronicleFont = 0, ChronicleText = 9; // of its preset: 0 News Cycle, 1 Aurebesh; and the text, like TextMode
     public int ElvishFont = 0; // font of the elvish preset: 0 Alcarin, 1 Artano
     public bool Joined = false; // false: square grid; true: letters packed along the writing direction
     public bool Bold = false, Italic = false;
@@ -43,10 +46,11 @@ public class Settings
     public const string Runes = "@runes";
     public const string Terminal = "@terminal";
     public const string Code = "@code";
+    public const string News = "@news";
     public static bool IsElvish(string name) { return name == Elvish || name == Calligraphic; }
     public int ColorMode = 0; // 0 fixed, 1 everything cycles together, 2 rainbow (one color per letter)
     public int CharSet = 0;   // 0 katakana, 1 binary, 2 latin, 3 custom
-    public int TextMode = 0;     // 0 random letters, 1 the built-in tale, 2 the user's own text, 3 the built-in reports, 4 the verses of the runes, 5 the logs of the terminal, 6 lorem ipsum, 7 the programs of the hacker, 8 the conversations with the assistant
+    public int TextMode = 0;     // 0 random letters, 1 the built-in tale, 2 the user's own text, 3 the built-in reports, 4 the verses of the runes, 5 the logs of the terminal, 6 lorem ipsum, 7 the programs of the hacker, 8 the conversations with the assistant, 9 endless chronicles
     public string OwnText = "";
     public string CustomChars = "";
     public bool AllMonitors = true;
@@ -63,16 +67,20 @@ public class Settings
             s.Density = Read(k, "Density", s.Density, 1, 10);
             s.Size = Read(k, "Size", s.Size, 10, 40);
             s.Advanced = Read(k, "Advanced", 0, 0, 1) == 1;
-            s.Preset = Read(k, "Preset", s.Preset, 0, 6);
+            s.Preset = Read(k, "Preset", s.Preset, 0, 7);
             s.Direction = Read(k, "Direction", s.Direction, 0, 3);
             s.Bold = Read(k, "Bold", 0, 0, 1) == 1;
             s.Italic = Read(k, "Italic", 0, 0, 1) == 1;
             s.Joined = Read(k, "Joined", 0, 0, 1) == 1;
-            s.Effect = Read(k, "Effect", s.Effect, 0, 8);
+            s.Effect = Read(k, "Effect", s.Effect, 0, 9);
             s.Curved = Read(k, "Curved", 1, 0, 1) == 1;
             s.Windows = Read(k, "Windows", s.Windows, 1, 4);
             s.VariedColors = Read(k, "VariedColors", 1, 0, 1) == 1;
             s.ElvishFont = Read(k, "ElvishFont", 0, 0, 1);
+            s.Tilt = Read(k, "Tilt", s.Tilt, 1, 10);
+            s.Nebula = Read(k, "Nebula", 1, 0, 1) == 1;
+            s.ChronicleFont = Read(k, "ChronicleFont", 0, 0, 1);
+            s.ChronicleText = Read(k, "ChronicleText", s.ChronicleText, 0, 9);
             s.ColorMode = Read(k, "ColorMode", s.ColorMode, 0, 2);
             s.CharSet = Read(k, "CharSet", s.CharSet, 0, 3);
             s.AllMonitors = Read(k, "AllMonitors", 1, 0, 1) == 1;
@@ -81,7 +89,7 @@ public class Settings
             s.FontName = k.GetValue("FontName") as string ?? "";
             object back = k.GetValue("Background");
             if (back is int) s.Background = Color.FromArgb(255, Color.FromArgb((int)back));
-            s.TextMode = Read(k, "TextMode", 0, 0, 8);
+            s.TextMode = Read(k, "TextMode", 0, 0, 9);
             s.OwnText = k.GetValue("OwnText") as string ?? "";
             s.CustomChars = k.GetValue("CustomChars") as string ?? "";
         }
@@ -98,7 +106,7 @@ public class Settings
     public string SourceText()
     {
         string text = TextMode == 1 ? Tengwar.Tale : TextMode == 2 ? OwnText : TextMode == 3 ? Reports.Fill(Reports.Text.Replace(">", ""), new Random(4)) : TextMode == 4 ? global::Runes.Tale
-            : TextMode == 5 ? Reports.Fill(Logs.Lines.Replace(">", ""), new Random(4)) : TextMode == 6 ? Lorem.Text : TextMode == 7 ? Programs.Lines : TextMode == 8 ? Stories.Lines.Replace(">", "") : "";
+            : TextMode == 5 ? Reports.Fill(Logs.Lines.Replace(">", ""), new Random(4)) : TextMode == 6 ? Lorem.Text : TextMode == 7 ? Programs.Lines : TextMode == 8 ? Stories.Lines.Replace(">", "") : TextMode == 9 ? Chronicles.Lines.Replace(">", "") : "";
         text = string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
         return text == "" ? null : text;
     }
@@ -106,7 +114,17 @@ public class Settings
     // The same text as separate paragraphs, for the styles that write in lines; ">" marks a heading.
     public string[] Paragraphs()
     {
-        string text = TextMode == 3 ? Reports.Text : TextMode == 4 ? global::Runes.Tale : TextMode == 5 ? Logs.Lines : TextMode == 6 ? Lorem.Text : TextMode == 7 ? Programs.Lines : TextMode == 8 ? Stories.Lines : SourceText();
+        if (TextMode == 2) // the user may write several, one in each line
+        {
+            var own = new List<string>();
+            foreach (string part in OwnText.Split('\n'))
+            {
+                string line = string.Join(" ", part.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+                if (line != "" && line != ">") own.Add(line);
+            }
+            return own.Count == 0 ? null : own.ToArray();
+        }
+        string text = TextMode == 3 ? Reports.Text : TextMode == 4 ? global::Runes.Tale : TextMode == 5 ? Logs.Lines : TextMode == 6 ? Lorem.Text : TextMode == 7 ? Programs.Lines : TextMode == 8 ? Stories.Lines : TextMode == 9 ? Chronicles.Lines : SourceText();
         return text == null ? null : text.Split('\n');
     }
 
@@ -118,6 +136,7 @@ public class Settings
         if (FontName == Aurebesh) return Fonts.AurebeshAvailable ? Fonts.Aurebesh : DefaultFont;
         if (FontName == Runes) return Fonts.RunesAvailable ? Fonts.Runes : DefaultFont;
         if (FontName == Terminal) return Fonts.TerminalAvailable ? Fonts.Terminal : DefaultFont;
+        if (FontName == News) return Fonts.NewsAvailable ? Fonts.News : DefaultFont;
         if (FontName == Code) return Fonts.CodeAvailable ? Fonts.Code : DefaultFont;
         if (FontName != "") return Fonts.Resolve(FontName);
         return Fonts.FilmAvailable ? Fonts.Film : DefaultFont;
@@ -140,7 +159,7 @@ public class Settings
         // Letters without C, then the runes for pairs of letters, which are on the digits.
         if (CharSet == 0 && FontName == Runes && Fonts.RunesAvailable) return "abdefghijklmnopqrstuvwxyz123456789";
         if (CharSet == 0 && ((FontName == Terminal && Fonts.TerminalAvailable) || (FontName == Code && Fonts.CodeAvailable))) return "0123456789ABCDEF{}[]()<>/\\|$%#@!?;:=+-*^_.,";
-        if (CharSet == 2 || (CharSet == 0 && FontName == Aurebesh && Fonts.AurebeshAvailable)) return "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        if (CharSet == 2 || (CharSet == 0 && ((FontName == Aurebesh && Fonts.AurebeshAvailable) || (FontName == News && Fonts.NewsAvailable)))) return "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         if (CharSet == 3)
         {
             var custom = new StringBuilder();
@@ -220,6 +239,18 @@ public class Settings
             p.Background = Color.FromArgb(15, 13, 24);
             p.Size = 22;
         }
+        else if (Preset == 7)
+        {
+            p.FontName = ChronicleFont == 1 ? Aurebesh : News;
+            p.ChronicleFont = ChronicleFont;
+            p.ChronicleText = p.TextMode = ChronicleText;
+            p.OwnText = OwnText;
+            p.Effect = 9;
+            p.Bold = ChronicleFont == 0;
+            p.Color = Color.FromArgb(255, 201, 60);
+            p.Background = Color.FromArgb(3, 3, 8);
+            p.Size = 30;
+        }
         return p;
     }
 
@@ -238,6 +269,10 @@ public class Settings
             k.SetValue("Windows", Windows);
             k.SetValue("VariedColors", VariedColors ? 1 : 0);
             k.SetValue("ElvishFont", ElvishFont);
+            k.SetValue("Tilt", Tilt);
+            k.SetValue("Nebula", Nebula ? 1 : 0);
+            k.SetValue("ChronicleFont", ChronicleFont);
+            k.SetValue("ChronicleText", ChronicleText);
             k.SetValue("Joined", Joined ? 1 : 0);
             k.SetValue("Bold", Bold ? 1 : 0);
             k.SetValue("Italic", Italic ? 1 : 0);
@@ -914,6 +949,267 @@ static class Stories
         "x\nx\n<Done. It says the water is lovely.";
 }
 
+// Original stories put together at random, with invented places and people, in the user's language.
+// {P} and {Q} are places, {O} what the story is about and {H} who sets out.
+static class Chronicles
+{
+    static readonly string[][] Spanish =
+    {
+        new[] // places
+        {
+            "Osmera",
+            "Tarsin",
+            "Belquior",
+            "Quelmar",
+            "Ithren",
+            "Solvane",
+            "Maruk",
+            "Orlaz",
+            "Cendrel",
+            "Umbrel",
+            "Zafirel",
+            "Drevane",
+            "Lumiga",
+            "Ankarel",
+            "Norvex",
+            "Hesperal",
+        },
+        new[] // what
+        {
+            "el faro de {P}",
+            "el archivo hundido de {P}",
+            "la \u00FAltima puerta de {P}",
+            "el mapa de {P}",
+            "la campana de {P}",
+            "el invernadero de {P}",
+            "el tren orbital de {P}",
+            "la biblioteca flotante de {P}",
+            "el observatorio de {P}",
+            "el gran reloj de {P}",
+            "el espejo de {P}",
+            "la embajada vac\u00EDa de {P}",
+            "el puente de {P}",
+            "la orquesta de {P}",
+        },
+        new[] // who
+        {
+            "la cart\u00F3grafa Ilen Varo",
+            "el relojero Teo Sarrat",
+            "la contrabandista Bruna Quill",
+            "el bot\u00E1nico Ivo Tamsin",
+            "la piloto Sela Drun",
+            "el farero Marek Oln",
+            "la archivera Uma Festar",
+            "el cocinero de a bordo Dario Venn",
+            "la arque\u00F3loga Asha Corvel",
+            "el cartero Lio Pardal",
+            "la aprendiz Nim Ardoz",
+            "el capit\u00E1n sin nave Oto Brusel",
+        },
+        new[] // how it begins
+        {
+            "Tras nueve inviernos de silencio, {O} ha vuelto a dar se\u00F1ales de vida.",
+            "Alguien ha robado {O} y nadie se explica c\u00F3mo ha podido llev\u00E1rselo.",
+            "Por tercera vez en un siglo, {O} ha cambiado de sitio sin avisar.",
+            "Corren malos tiempos en el cintur\u00F3n de {Q}, y todas las miradas se vuelven hacia {O}.",
+            "Hace cien a\u00F1os que hay paz, y toda ella depende de {O}.",
+            "Las once lunas de {Q} han firmado una tregua con una sola condici\u00F3n: que nadie se acerque a {O}.",
+            "Una se\u00F1al muy antigua cruza el vac\u00EDo. Dice venir de {O}, que todav\u00EDa no se ha construido.",
+            "El consejo de {Q} ha puesto precio a {O}, y nadie ha preguntado por qu\u00E9.",
+            "De un d\u00EDa para otro, {O} ha desaparecido de todos los mapas menos de uno.",
+            "Cada noche, a la misma hora, {O} susurra un nombre distinto. Hoy ha dicho el de alguien que escuchaba.",
+        },
+        new[] // what people say
+        {
+            "Nadie en los puertos del borde recuerda qui\u00E9n guardaba la llave.",
+            "Los mercaderes cierran sus puestos y las naves viajan con las luces apagadas.",
+            "Los sabios discuten, los relojes se atrasan y el t\u00E9 se enfr\u00EDa en todas las estaciones.",
+            "Los m\u00E1s viejos dicen que ya pas\u00F3 una vez, y luego cambian de tema.",
+            "En {Q} lo celebran con fuegos artificiales, sin saber muy bien qu\u00E9 celebran.",
+            "Los gremios piden calma, que es lo que piden siempre antes de salir corriendo.",
+            "Las estrellas cercanas, por si acaso, brillan un poco menos.",
+            "El \u00FAnico testigo es un robot de limpieza que se niega a declarar.",
+        },
+        new[] // who sets out
+        {
+            "{H} zarpa con una tripulaci\u00F3n prestada y un mapa que cambia cada noche.",
+            "{H} acepta el encargo sin leer la letra peque\u00F1a, que ocupa cuarenta p\u00E1ginas.",
+            "{H} encuentra la primera pista en el fondo de una taza de caf\u00E9.",
+            "Desde un muelle olvidado, {H} pone rumbo a {Q} en una nave que solo gira a la izquierda.",
+            "{H} es la \u00FAnica persona que sabe la verdad, y nadie le ha preguntado.",
+            "Con tres monedas y una br\u00FAjula rota, {H} promete volver antes de la cena.",
+            "{H} llevaba a\u00F1os esperando este momento y, aun as\u00ED, llega tarde.",
+            "Contra todo consejo, {H} abre la carta que dec\u00EDa: no abrir.",
+        },
+        new[] // and with whom
+        {
+            "Le siguen tres naves sin bandera, siempre a la misma distancia.",
+            "Le acompa\u00F1a un loro mec\u00E1nico que solo dice la verdad los martes.",
+            "A su espalda, una flota entera apaga los motores para no hacer ruido.",
+            "En su equipaje viaja un pasajero que no aparece en ninguna lista.",
+            "El tiempo corre en su contra, y en {Q} corre m\u00E1s deprisa.",
+            "Una voz en la radio le da indicaciones. Es su propia voz.",
+            "Los cazadores de recompensas ya tienen su retrato, aunque muy poco favorecido.",
+            "Solo hay un camino, y pasa por el lugar que jur\u00F3 no volver a pisar.",
+        },
+        new[] // how it is left
+        {
+            "Al otro lado de la niebla, algo ha aprendido a imitar las luces del puerto y llama a los barcos por su nombre",
+            "Lo que nadie sospecha es que {o} lleva todo este tiempo esperando compa\u00F1\u00EDa",
+            "Muy lejos de all\u00ED, una puerta que nunca tuvo cerradura acaba de cerrarse",
+            "Pero el vac\u00EDo no est\u00E1 vac\u00EDo, y tiene muy buena memoria",
+            "Y bajo las calles de {P}, despacio, algo enorme empieza a contar hacia atr\u00E1s",
+            "Entretanto, la decimotercera estrella de {Q} se ha encendido, y solo hab\u00EDa doce",
+            "Nadie ha ca\u00EDdo en la cuenta de que el mapa est\u00E1 dibujado por el otro lado",
+            "En la \u00FAltima p\u00E1gina del cuaderno hay una fecha: la de ma\u00F1ana",
+            "Porque hay secretos que se guardan solos, y este se ha cansado de hacerlo",
+            "Y el silencio, por primera vez en siglos, responde",
+        },
+    };
+
+    static readonly string[][] English =
+    {
+        new[] // places
+        {
+            "Osmera",
+            "Tarsin",
+            "Belquior",
+            "Quelmar",
+            "Ithren",
+            "Solvane",
+            "Maruk",
+            "Orlaz",
+            "Cendrel",
+            "Umbrel",
+            "Zafirel",
+            "Drevane",
+            "Lumiga",
+            "Ankarel",
+            "Norvex",
+            "Hesperal",
+        },
+        new[] // what
+        {
+            "the lighthouse of {P}",
+            "the sunken archive of {P}",
+            "the last gate of {P}",
+            "the map of {P}",
+            "the bell of {P}",
+            "the greenhouse of {P}",
+            "the orbital train of {P}",
+            "the floating library of {P}",
+            "the observatory of {P}",
+            "the great clock of {P}",
+            "the mirror of {P}",
+            "the empty embassy of {P}",
+            "the bridge of {P}",
+            "the orchestra of {P}",
+        },
+        new[] // who
+        {
+            "the mapmaker Ilen Varo",
+            "the clockmaker Teo Sarrat",
+            "the smuggler Bruna Quill",
+            "the botanist Ivo Tamsin",
+            "the pilot Sela Drun",
+            "the lighthouse keeper Marek Oln",
+            "the archivist Uma Festar",
+            "the ship's cook Dario Venn",
+            "the archaeologist Asha Corvel",
+            "the mail carrier Lio Pardal",
+            "the apprentice Nim Ardoz",
+            "the shipless captain Oto Brusel",
+        },
+        new[] // how it begins
+        {
+            "After nine winters of silence, {O} has shown signs of life again.",
+            "Someone has stolen {O}, and nobody can explain how it was carried away.",
+            "For the third time in a century, {O} has moved without telling anyone.",
+            "Times are hard in the belt of {Q}, and all eyes turn to {O}.",
+            "There has been peace for a hundred years, and all of it depends on {O}.",
+            "The eleven moons of {Q} have signed a truce with a single condition: nobody goes near {O}.",
+            "A very old signal crosses the void. It claims to come from {O}, which has not been built yet.",
+            "The council of {Q} has put a price on {O}, and nobody has asked why.",
+            "Overnight, {O} has vanished from every map but one.",
+            "Every night, at the same hour, {O} whispers a different name. Today it was the name of someone listening.",
+        },
+        new[] // what people say
+        {
+            "Nobody in the ports of the rim remembers who kept the key.",
+            "Merchants close their stalls and ships travel with their lights off.",
+            "Scholars argue, clocks run late and the tea grows cold on every station.",
+            "The oldest say it happened once before, and then change the subject.",
+            "In {Q} they celebrate with fireworks, not quite sure what they are celebrating.",
+            "The guilds ask for calm, as they always do just before running away.",
+            "The nearby stars, just in case, shine a little less.",
+            "The only witness is a cleaning robot that refuses to testify.",
+        },
+        new[] // who sets out
+        {
+            "{H} sets sail with a borrowed crew and a map that changes every night.",
+            "{H} takes the job without reading the small print, which is forty pages long.",
+            "{H} finds the first clue at the bottom of a coffee cup.",
+            "From a forgotten dock, {H} heads for {Q} in a ship that only turns left.",
+            "{H} is the only one who knows the truth, and nobody has asked.",
+            "With three coins and a broken compass, {H} promises to be back before dinner.",
+            "{H} has waited years for this moment and still arrives late.",
+            "Against all advice, {H} opens the letter that said: do not open.",
+        },
+        new[] // and with whom
+        {
+            "Three ships without a flag follow, always at the same distance.",
+            "A mechanical parrot comes along. It only tells the truth on Tuesdays.",
+            "Far behind, a whole fleet turns off its engines to make no noise.",
+            "Among the luggage travels a passenger who is on no list.",
+            "Time is running out, and in {Q} it runs faster.",
+            "A voice on the radio gives directions. It is strangely familiar.",
+            "The bounty hunters already have a portrait, though not a flattering one.",
+            "There is only one way, and it crosses the one place best avoided.",
+        },
+        new[] // how it is left
+        {
+            "Beyond the fog, something has learned to imitate the harbor lights, and it calls the ships by name",
+            "What nobody suspects is that {o} has been waiting for company all this time",
+            "Far away, a door that never had a lock has just locked itself",
+            "But the void is not empty, and it has a very good memory",
+            "And under the streets of {P}, slowly, something huge begins to count down",
+            "Meanwhile, the thirteenth star of {Q} has been lit, and there were only twelve",
+            "Nobody has noticed that the map is drawn on the other side",
+            "On the last page of the notebook there is a date: tomorrow",
+            "Because some secrets keep themselves, and this one is tired of doing it",
+            "And the silence, for the first time in centuries, answers",
+        },
+    };
+
+    // A title, marked with ">", and three paragraphs.
+    public static string[] Make(Random random)
+    {
+        string[][] words = Language.T("es", "en") == "es" ? Spanish : English;
+        Func<int, string> any = list => words[list][random.Next(words[list].Length)];
+        string place = any(0), other = any(0), thing = any(1).Replace("{P}", place), who = any(2);
+        while (other == place) other = any(0);
+        Func<string, string> fill = text =>
+        {
+            text = text.Replace("{O}", thing).Replace("{o}", thing).Replace("{P}", place).Replace("{Q}", other).Replace("{H}", who);
+            text = text.Replace(" de el ", " del ").Replace(" a el ", " al ");
+            return char.ToUpperInvariant(text[0]) + text.Substring(1);
+        };
+        return new[] { ">" + thing.ToUpperInvariant(), fill(any(3)) + " " + fill(any(4)), fill(any(5)) + " " + fill(any(6)), fill(any(7)) + "..." };
+    }
+
+    // Several of them, for the other styles.
+    public static string Lines
+    {
+        get
+        {
+            var random = new Random(11);
+            var lines = new List<string>();
+            for (int i = 0; i < 6; i++) lines.AddRange(Make(random));
+            return string.Join("\n", lines);
+        }
+    }
+}
+
 // Fonts are handled with GDI because GDI+ cannot read OpenType/CFF (.otf) fonts.
 static class Fonts
 {
@@ -985,7 +1281,7 @@ static class Fonts
     public const string AurebeshAuthor = "AurekFonts";
     public const string AurebeshPage = "https://aurekfonts.github.io/?font=AurebeshAF";
 
-    static bool? filmAvailable, elvishAvailable, artanoAvailable, aurebeshAvailable, runesAvailable, terminalAvailable, codeAvailable;
+    static bool? filmAvailable, elvishAvailable, artanoAvailable, aurebeshAvailable, runesAvailable, terminalAvailable, codeAvailable, newsAvailable;
 
     public static bool AurebeshAvailable
     {
@@ -1024,6 +1320,16 @@ static class Fonts
         get { return (codeAvailable ?? (codeAvailable = Find(Code, "JetBrainsMono"))).Value; }
     }
 
+    // By Nathan Willis, after the News Gothic of 1908. SIL Open Font License 1.1. Included with this project.
+    public const string News = "News Cycle";
+    public const string NewsAuthor = "Nathan Willis";
+    public const string NewsPage = "https://fonts.google.com/specimen/News+Cycle";
+
+    public static bool NewsAvailable
+    {
+        get { return (newsAvailable ?? (newsAvailable = Find(News, "NewsCycle"))).Value; }
+    }
+
     // TENGWAR ARTANO - REMOVE ON REQUEST. By Shankar Sivarajan, with glyphs from Johan Winge's Tengwar Annatar Italic.
     // Its repository states no license; it is included until a rights holder asks otherwise. To withdraw it:
     // delete fonts/TengwarArtano.ttf, its "!" line in .gitignore, this block, Settings.Calligraphic and the README credit.
@@ -1050,7 +1356,7 @@ static class Fonts
     static string Folder { get { return Path.Combine(Application.StartupPath, "fonts"); } }
 
     // Forget what was found, after adding a font file.
-    public static void Rescan() { filmAvailable = elvishAvailable = artanoAvailable = aurebeshAvailable = runesAvailable = terminalAvailable = codeAvailable = null; }
+    public static void Rescan() { filmAvailable = elvishAvailable = artanoAvailable = aurebeshAvailable = runesAvailable = terminalAvailable = codeAvailable = newsAvailable = null; }
 
     // Only called when the user presses the button.
     public static void Download(string font)
@@ -1087,6 +1393,15 @@ static class Fonts
                 byte[] file = web.DownloadData(folder + "fonts/ttf/JetBrainsMono-Regular.ttf");
                 File.WriteAllBytes(Path.Combine(Folder, "JetBrainsMono-OFL.txt"), terms);
                 File.WriteAllBytes(Path.Combine(Folder, "JetBrainsMono-Regular.ttf"), file);
+                return;
+            }
+            if (font == News)
+            {
+                const string folder = "https://raw.githubusercontent.com/google/fonts/HEAD/ofl/newscycle/";
+                byte[] terms = web.DownloadData(folder + "OFL.txt");
+                byte[] file = web.DownloadData(folder + "NewsCycle-Bold.ttf");
+                File.WriteAllBytes(Path.Combine(Folder, "NewsCycle-OFL.txt"), terms);
+                File.WriteAllBytes(Path.Combine(Folder, "NewsCycle-Bold.ttf"), file);
                 return;
             }
             if (font == Artano)
@@ -1485,6 +1800,7 @@ public abstract class Scene : IDisposable
 
     public static Scene Create(int width, int height, Settings s, int letter, int seed)
     {
+        if (s.Effect == 9) return new Crawl(width, height, s, seed);
         if (s.Effect == 8) return new Vibe(width, height, s, letter, seed);
         if (s.Effect == 7) return new Desk(width, height, s, letter, seed);
         if (s.Effect == 6) return new Terminal(width, height, s, letter, seed);
@@ -4848,6 +5164,442 @@ public class Vibe : Desktop
     }
 }
 
+// Text that climbs away over a field of stars, on a plane seen in perspective.
+// Every line is drawn once, flat, and kept as sums of its rows: any stretch of it, however far, is averaged at the same cost.
+public class Crawl : Scene
+{
+    class Line
+    {
+        public double Top;        // on the page
+        public int Height, First, Last; // rows with something in them
+        public ushort[] Sums;     // for each column, the sum of the rows above
+        public byte[] Hue;        // for each column, only for the rainbow
+    }
+
+    const int Hues = 36;
+    readonly Settings settings;
+    readonly Random rnd;
+    readonly string face, characters;
+    readonly string[] source;     // null: endless chronicles, or random letters
+    readonly List<Line> lines = new List<Line>();
+    readonly Queue<string> pending = new Queue<string>();
+    readonly Queue<Action> drawing = new Queue<Action>(); // lines already placed, one for each frame
+    readonly int[] sky;
+    readonly bool[] written;      // rows with text in the last frame
+    readonly int[] starAt, starColor;
+    readonly float[] starPhase, starPace;
+    readonly int dot;             // size of a star
+
+    readonly int wide, em;        // the page, in its own pixels
+    readonly int shift;           // so that the sums fit in 16 bits
+    readonly double scale;        // pixels of the page in one of the screen, at the bottom edge
+    readonly double horizon, depth, pace;
+    readonly int bands = Math.Max(1, Math.Min(4, Environment.ProcessorCount));
+    readonly float[][] columns;
+    double scroll, bottom;        // the point of the page at the bottom edge, and where the next line goes
+    int tick, next;
+
+    public Crawl(int width, int height, Settings s, int seed) : base(width, height, s.Background)
+    {
+        settings = s;
+        rnd = new Random(seed);
+        face = s.Face();
+        characters = s.Characters();
+        source = Source();
+        next = source == null ? 0 : rnd.Next(source.Length);
+        while (source != null && next > 0 && !source[next].StartsWith(">")) next--; // start at a heading
+
+        bool tall = height > width;
+        double column = Math.Max(1, width * (tall ? 0.9 : 0.8));
+        wide = (int)Math.Max(1, Math.Min(2000, column));
+        scale = wide / column;
+        em = Math.Max(3, (int)(width * scale * (tall ? 0.06 : 0.04) * s.Size / 30 * Fit()));
+        while (255L * RowHeight(em * 8 / 5) >> shift > 65535) shift++;
+
+        // The more it leans, the lower the horizon and the shorter the letters.
+        horizon = height * (0.06 + (s.Tilt - 5) * 0.06);
+        depth = (height - horizon) / (1.47 - 0.04 * s.Tilt) * scale;
+        pace = height * 0.0034 * (0.2 + 0.16 * s.Speed) * scale;
+        scroll = em * 5;
+
+        sky = new int[width * height];
+        written = new bool[height];
+        columns = new float[bands][];
+        for (int i = 0; i < bands; i++) columns[i] = new float[wide + 1];
+        PaintSky();
+        dot = Math.Max(1, (int)Math.Round(Math.Min(width, height) / 720.0));
+        double unit = Math.Max(0.6, Math.Min(width, height) / 720.0);
+        int stars = (int)(width / unit * height / unit / 1772 * (s.Density - 1) / 4);
+        starAt = new int[stars];
+        starColor = new int[stars];
+        starPhase = new float[stars];
+        starPace = new float[stars];
+        for (int i = 0; i < stars; i++)
+        {
+            starAt[i] = rnd.Next(sky.Length);
+            float light = 0.14f + 0.8f * (float)Math.Pow(rnd.NextDouble(), 3.2);
+            int kind = rnd.Next(3);
+            Color c = kind == 0 ? Color.White : kind == 1 ? Color.FromArgb(205, 220, 255) : Color.FromArgb(255, 232, 205);
+            starColor[i] = Color.FromArgb((int)(255 * light), c).ToArgb();
+            starPhase[i] = (float)(rnd.NextDouble() * 6.28);
+            starPace[i] = (float)(0.4 + rnd.NextDouble() * 1.6);
+        }
+        starBack = new int[stars];
+        for (int i = 0; i < stars; i++) starBack[i] = sky[starAt[i]];
+        for (int i = 0; i < stars; i++) Twinkle(i);
+        Array.Copy(sky, pixels, sky.Length);
+    }
+
+    readonly int[] starBack;      // what is behind each star
+
+    // ---- The sky ----
+
+    void PaintSky()
+    {
+        Color back = settings.Background;
+        if (!settings.Nebula)
+        {
+            for (int i = 0; i < sky.Length; i++) sky[i] = back.ToArgb();
+            return;
+        }
+        // Clouds in a slanted band, with the tint of the background; worked out on a coarse grid.
+        int most = Math.Max(back.R, Math.Max(back.G, back.B));
+        float[] tint = most == 0 ? new[] { 34f, 34f, 48f } : new[] { 14 + back.R * 48f / most, 14 + back.G * 48f / most, 14 + back.B * 48f / most };
+        const int Step = 8;
+        int across = width / Step + 2, down = height / Step + 2;
+        var cloud = new float[across * down];
+        for (int octave = 0; octave < 3; octave++)
+        {
+            int cells = new[] { 6, 12, 28 }[octave];
+            int wideCells = Math.Max(1, Math.Min(4 * cells, (int)Math.Round((double)cells * width / height))); // round clouds on any screen
+            float weight = new[] { 0.5f, 0.3f, 0.2f }[octave];
+            var noise = new float[(cells + 2) * (wideCells + 2)];
+            for (int i = 0; i < noise.Length; i++) noise[i] = (float)rnd.NextDouble();
+            int stride = wideCells + 2;
+            for (int y = 0; y < down; y++)
+                for (int x = 0; x < across; x++)
+                {
+                    float u = Math.Min(wideCells, x * Step * (float)wideCells / width), v = Math.Min(cells, y * Step * (float)cells / height);
+                    int c = (int)u, r = (int)v;
+                    u -= c; v -= r;
+                    u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+                    float top = noise[r * stride + c] * (1 - u) + noise[r * stride + c + 1] * u, low = noise[(r + 1) * stride + c] * (1 - u) + noise[(r + 1) * stride + c + 1] * u;
+                    cloud[y * across + x] += weight * (top * (1 - v) + low * v);
+                }
+        }
+        for (int y = 0; y < down; y++)
+            for (int x = 0; x < across; x++)
+            {
+                double away = (y * Step - height * 0.62 + (x * Step - width / 2.0) * 0.42 * height * 16 / 9 / Math.Max(1, width)) / (height * 0.29);
+                cloud[y * across + x] = Math.Max(0, Math.Min(1, (cloud[y * across + x] - 0.42f) * 2.2f)) * (float)Math.Exp(-away * away);
+            }
+        int grain = rnd.Next() | 1;
+        for (int y = 0; y < height; y++)
+        {
+            int r = y / Step;
+            float v = y % Step / (float)Step;
+            for (int x = 0; x < width; x++)
+            {
+                int c = x / Step, at = r * across + c;
+                float u = x % Step / (float)Step;
+                float light = (cloud[at] * (1 - u) + cloud[at + 1] * u) * (1 - v) + (cloud[at + across] * (1 - u) + cloud[at + across + 1] * u) * v;
+                grain = grain * 1103515245 + 12345;
+                float dust = (grain >> 16 & 255) / 255f; // hides the steps between such dark tones
+                sky[y * width + x] = -16777216 | Math.Min(255, (int)(back.R + light * tint[0] + dust)) << 16
+                    | Math.Min(255, (int)(back.G + light * tint[1] + dust)) << 8 | Math.Min(255, (int)(back.B + light * tint[2] + dust));
+            }
+        }
+    }
+
+    void Twinkle(int i)
+    {
+        int x = starAt[i] % width, y = starAt[i] / width, strong = (int)((starColor[i] >> 24 & 255) * (0.78 + 0.22 * Math.Sin(tick / 30.0 * starPace[i] + starPhase[i])));
+        int color = Mix(starBack[i], starColor[i], strong);
+        for (int r = y; r < Math.Min(height, y + dot); r++)
+            for (int c = x; c < Math.Min(width, x + dot); c++) sky[r * width + c] = pixels[r * width + c] = color;
+    }
+
+    static int Mix(int back, int front, int amount) // 0..255
+    {
+        int rest = 255 - amount;
+        return -16777216 | ((back >> 16 & 255) * rest + (front >> 16 & 255) * amount) / 255 << 16
+            | ((back >> 8 & 255) * rest + (front >> 8 & 255) * amount) / 255 << 8 | ((back & 255) * rest + (front & 255) * amount) / 255;
+    }
+
+    // ---- The text ----
+
+    string[] Source()
+    {
+        if (settings.TextMode == 9 || settings.TextMode == 0) return null;
+        string[] all = settings.TextMode == 6 ? new[] { settings.SourceText() } : settings.Paragraphs();
+        if (all == null) return null;
+        var parts = new List<string>();
+        foreach (string text in all)
+        {
+            string rest = text.Trim();
+            while (rest.Length > 330) // long ones, cut after a sentence
+            {
+                int end = rest.IndexOf(". ", 200);
+                if (end < 0 || end > 500) end = rest.IndexOf(' ', 300);
+                if (end < 0) break;
+                parts.Add(rest.Substring(0, end + 1).Trim());
+                rest = rest.Substring(end + 1).Trim();
+            }
+            if (rest != "" && rest != ">") parts.Add(rest);
+        }
+        return parts.Count == 0 ? null : parts.ToArray();
+    }
+
+    // Letters of very different widths take up about the same room.
+    double Fit()
+    {
+        string sample = Shown("the quick brown fox jumps over the lazy dog").Replace(" ", "");
+        if (sample == "") return 1;
+        double average = Fonts.LetterEnds(face, sample, 100, settings.Bold, settings.Italic)[sample.Length - 1] / 100.0 / sample.Length;
+        return Math.Max(0.5, Math.Min(1.2, 0.49 / Math.Max(0.1, average)));
+    }
+
+    string Shown(string text)
+    {
+        if (settings.TextMode == 0) return text;
+        if (face == Fonts.Aurebesh)
+        {
+            var plain = new StringBuilder();
+            foreach (char c in text.Normalize(NormalizationForm.FormD)) if (c >= ' ' && c < 127) plain.Append(char.ToUpperInvariant(c));
+            return plain.ToString();
+        }
+        return face == Fonts.Runes || face == Fonts.Elvish || face == Fonts.Artano ? Write(face, text) : text;
+    }
+
+    void Refill()
+    {
+        if (settings.TextMode == 0)
+        {
+            string text = RandomText(rnd, characters);
+            while (text.Length < 130) text += " " + RandomText(rnd, characters);
+            pending.Enqueue(text);
+        }
+        else if (source == null) foreach (string part in Chronicles.Make(rnd)) pending.Enqueue(part);
+        else
+        {
+            string text = source[next++ % source.Length];
+            pending.Enqueue(settings.TextMode == 3 || settings.TextMode == 5 ? Reports.Fill(text, rnd) : text);
+        }
+    }
+
+    static int RowHeight(int size) { return size * 2; }
+
+    void AddParagraph(string text)
+    {
+        bool title = text.StartsWith(">") && settings.TextMode != 0;
+        string[] words = Shown(title ? text.Substring(1) : text).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return;
+        double step = em * 1.275;
+        if (title)
+        {
+            bottom += bottom == 0 ? 0 : step * 2.3;
+            string whole = string.Join(" ", words);
+            int size = em * 8 / 5, length = Measure(whole, size);
+            if (length > wide) { size = Math.Max(3, (int)((long)size * wide / length)); length = Measure(whole, size); }
+            AddLine(new[] { whole }, new[] { Math.Max(0, (wide - length) / 2) }, size, size * 0.35);
+            bottom += step * 2;
+            return;
+        }
+
+        // Words that do not fit in a whole line are cut.
+        var list = new List<string>();
+        foreach (string word in words)
+        {
+            string rest = word;
+            while (rest.Length > 1 && Measure(rest, em) > wide)
+            {
+                int fits = rest.Length - 1;
+                while (fits > 1 && Measure(rest.Substring(0, fits), em) > wide) fits--;
+                list.Add(rest.Substring(0, fits));
+                rest = rest.Substring(fits);
+            }
+            list.Add(rest);
+        }
+        int count = list.Count, space = Math.Max(1, em * 3 / 10);
+        var lengths = new int[count];
+        for (int i = 0; i < count; i++) lengths[i] = Measure(list[i], em);
+
+        // Of all the ways to cut the lines, the one with the most even gaps.
+        var cost = new double[count + 1];
+        var cut = new int[count + 1];
+        for (int i = count - 1; i >= 0; i--)
+        {
+            cost[i] = double.MaxValue;
+            int used = -space;
+            for (int j = i; j < count; j++)
+            {
+                used += lengths[j] + space;
+                if (used > wide && j > i) break;
+                double loose = j == count - 1 ? 0 : (wide - used) / (double)space / Math.Max(1, j - i);
+                if (j == count - 1 && j == i && count > 2) loose = 1.5; // a single word at the end
+                double total = loose * loose * loose + (j == i && j < count - 1 ? 50 : 0) + cost[j + 1];
+                if (total < cost[i]) { cost[i] = total; cut[i] = j + 1; }
+            }
+        }
+        int rows = 0;
+        for (int from = 0; from < count; from = cut[from], rows++)
+        {
+            int to = cut[from], used = 0;
+            for (int i = from; i < to; i++) used += lengths[i];
+            double gap = to == count || to - from == 1 ? space : Math.Min(space * 4.0, (wide - used) / (double)(to - from - 1)), x = 0;
+            var places = new int[to - from];
+            for (int i = from; i < to; i++) { places[i - from] = (int)x; x += lengths[i] + gap; }
+            AddLine(list.GetRange(from, to - from).ToArray(), places, em, 0);
+            bottom += step;
+        }
+        bottom += step * (rows > 1 ? 0.75 : 0.15); // short lines, like the ones of a log, go together
+    }
+
+    int Measure(string text, int size) { return Fonts.LetterEnds(face, text, size, settings.Bold, settings.Italic)[text.Length - 1]; }
+
+    void AddLine(string[] words, int[] places, int size, double lower)
+    {
+        double top = bottom + lower;
+        drawing.Enqueue(() => DrawLine(words, places, size, top));
+    }
+
+    void DrawLine(string[] words, int[] places, int size, double top)
+    {
+        int rows = RowHeight(size), margin = Math.Max(2, size / 3);
+        var flat = new int[wide * rows];
+        var line = new Line { Top = top - rows / 2 + em / 2, Height = rows, First = rows };
+        if (settings.ColorMode == 2) line.Hue = new byte[wide];
+        int letter = rnd.Next(Hues);
+        for (int w = 0; w < words.Length; w++)
+        {
+            int[] ends = Fonts.LetterEnds(face, words[w], size, settings.Bold, settings.Italic);
+            int length = ends[ends.Length - 1] + 2 * margin;
+            int[] drawn = Fonts.Raster(face, words[w], size, settings.Bold, settings.Italic, length, rows, margin);
+            for (int y = 0; y < rows; y++)
+                for (int x = Math.Max(0, margin - places[w]); x < length; x++)
+                {
+                    int to = places[w] - margin + x;
+                    if (to >= wide) break;
+                    if (drawn[y * length + x] > flat[y * wide + to]) flat[y * wide + to] = drawn[y * length + x];
+                }
+            if (line.Hue == null) continue;
+            for (int i = 0, x = places[w]; i < ends.Length; i++, letter++)
+                for (; x < Math.Min(wide, places[w] + ends[i] + size / 3); x++) line.Hue[x] = (byte)(letter % Hues);
+        }
+        var glow = (int[])flat.Clone();
+        Fonts.BlurAll(glow, wide, rows, Math.Max(1, size / 12));
+        line.Sums = new ushort[wide * (rows + 1)];
+        for (int x = 0; x < wide; x++)
+        {
+            int sum = 0;
+            for (int y = 0; y < rows; y++)
+            {
+                int at = y * wide + x, value = Math.Min(255, flat[at] + glow[at] * (255 - flat[at]) / 900);
+                if (value > 0) { line.First = Math.Min(line.First, y); line.Last = Math.Max(line.Last, y + 1); }
+                sum += value;
+                line.Sums[at + wide] = (ushort)(sum >> shift);
+            }
+        }
+        lines.Add(line);
+    }
+
+    // ---- Every frame ----
+
+    public override void Step()
+    {
+        tick++;
+        for (int i = tick % 3; i < starAt.Length; i += 3) Twinkle(i);
+        scroll += pace;
+        for (int guard = 0; bottom < scroll + em * 5 && guard < 40; guard++)
+        {
+            if (pending.Count == 0) Refill();
+            AddParagraph(pending.Dequeue());
+        }
+        do if (drawing.Count > 0) drawing.Dequeue()(); while (tick == 1 && drawing.Count > 0);
+        double farthest = scroll - ((height - horizon) / (height * 0.11) - 1) * depth;
+        while (lines.Count > 0 && lines[0].Top + lines[0].Height < farthest) lines.RemoveAt(0);
+
+        var colors = new int[settings.ColorMode == 2 ? Hues : 1];
+        for (int i = 0; i < colors.Length; i++)
+            colors[i] = (settings.ColorMode == 0 ? settings.Color : FromHue(settings.ColorMode == 1 ? tick / 2 % 360 : i * 360 / Hues)).ToArgb();
+        if (bands == 1 || width * height < 200000) for (int i = 0; i < bands; i++) DrawRows(i, colors);
+        else Parallel.For(0, bands, i => DrawRows(i, colors));
+        // Kept small, so that the numbers do not lose precision after days.
+        if (scroll > 1e6 && drawing.Count == 0) { scroll -= 1e6; bottom -= 1e6; foreach (var line in lines) line.Top -= 1e6; }
+    }
+
+    // One of every few rows, so that several processors share the work.
+    void DrawRows(int band, int[] colors)
+    {
+        float[] sum = columns[band];
+        for (int y = Math.Max(0, (int)(horizon + height * 0.11)) / bands * bands + band; y < height; y += bands)
+        {
+            double above = y - horizon;
+            double fade = Math.Min(1, (above - height * 0.11) / (height * 0.22));
+            if (fade <= 0) continue;
+            double far = (height - horizon) / (above + 0.5); // 1 at the bottom edge
+            double high = (height - horizon) / Math.Max(0.01, above), low = (height - horizon) / (above + 1);
+            double v0 = scroll - (high - 1) * depth, v1 = scroll - (low - 1) * depth;
+            if (v1 - v0 < 1) { double middle = (v0 + v1) / 2; v0 = middle - 0.5; v1 = middle + 0.5; }
+
+            Line hue = null;
+            bool any = false;
+            foreach (var line in lines)
+            {
+                double from = Math.Max(line.First, v0 - line.Top), to = Math.Min(line.Last, v1 - line.Top);
+                if (to <= from) continue;
+                if (!any) Array.Clear(sum, 0, sum.Length);
+                any = true;
+                if (hue == null || Math.Abs(line.Top + line.Height / 2 - v0) < Math.Abs(hue.Top + hue.Height / 2 - v0)) hue = line;
+                AddRow(line, from, to, (float)((1 << shift) / (v1 - v0)), sum);
+            }
+            if (!any && !written[y]) continue;
+            written[y] = any;
+
+            double step = far * scale, half = wide / 2.0 / step + 1;
+            int left = Math.Max(0, (int)(width / 2.0 - half)), right = Math.Min(width, (int)(width / 2.0 + half) + 1), row = y * width;
+            if (left >= right) continue;
+            Array.Copy(sky, row + left, pixels, row + left, right - left);
+            if (!any) continue;
+            float total = 0;
+            for (int x = 0; x < wide; x++) { float value = sum[x]; sum[x] = total; total += value; }
+            sum[wide] = total;
+            double box = Math.Max(1, step), start = (left + 0.5 - width / 2.0) * step + wide / 2.0 - box / 2;
+            float amount = (float)(Math.Pow(fade, 0.9) / box);
+            for (int x = left; x < right; x++, start += step)
+            {
+                float value = At(sum, start + box) - At(sum, start);
+                int strong = (int)(value * amount + 0.5f);
+                if (strong <= 0) continue;
+                int color = colors.Length == 1 ? colors[0] : colors[hue.Hue[Math.Max(0, Math.Min(wide - 1, (int)(start + box / 2)))]];
+                pixels[row + x] = Mix(pixels[row + x], color, Math.Min(255, strong));
+            }
+        }
+    }
+
+    // The part of a line between two heights, column by column.
+    void AddRow(Line line, double from, double to, float unit, float[] sum)
+    {
+        int a = (int)from, b = Math.Min(line.Height - 1, (int)to);
+        float fa = (float)(from - a), fb = (float)(to - b);
+        ushort[] sums = line.Sums;
+        int a0 = a * wide, a1 = Math.Min(line.Height, a + 1) * wide, b0 = b * wide, b1 = (b + 1) * wide;
+        for (int x = 0; x < wide; x++)
+        {
+            float top = sums[a0 + x] + (sums[a1 + x] - sums[a0 + x]) * fa, low = sums[b0 + x] + (sums[b1 + x] - sums[b0 + x]) * fb;
+            sum[x] += (low - top) * unit;
+        }
+    }
+
+    float At(float[] sum, double place)
+    {
+        if (place <= 0) return 0;
+        if (place >= wide) return sum[wide];
+        int whole = (int)place;
+        return sum[whole] + (sum[whole + 1] - sum[whole]) * (float)(place - whole);
+    }
+}
+
 static class FullScreen
 {
     static readonly List<Form> forms = new List<Form>();
@@ -5034,6 +5786,7 @@ class PreviewPanel : Control
 
 class SettingsForm : Form
 {
+    const int OwnLength = 4000;
     readonly Panel options = new Panel { Location = new Point(0, 194), Size = new Size(360, 446) };
 
     public SettingsForm()
@@ -5049,30 +5802,42 @@ class SettingsForm : Form
         StartPosition = FormStartPosition.CenterScreen;
 
         // The presets and "Personalizado", which shows the detailed options below.
-        var classic = Radio(Language.T("C\u00F3digo cl\u00E1sico", "Classic code"), 10, !s.Advanced && s.Preset == 0);
-        var elven = Radio(Language.T("Grabado \u00E9lfico", "Elvish engraving"), 32, !s.Advanced && s.Preset == 1);
-        var holo = Radio(Language.T("Holograma", "Hologram"), 54, !s.Advanced && s.Preset == 2);
-        var stone = Radio(Language.T("Runas de piedra", "Stone runes"), 76, !s.Advanced && s.Preset == 3);
-        var tube = Radio(Language.T("Terminal retro", "Retro terminal"), 98, !s.Advanced && s.Preset == 4);
-        var hacker = Radio("Hacker", 120, !s.Advanced && s.Preset == 5);
-        var vibe = Radio("Vibe coding", 142, !s.Advanced && s.Preset == 6);
-        var own = Radio(Language.T("Personalizado", "Custom"), 164, s.Advanced);
+        var classic = Radio(Language.T("C\u00F3digo cl\u00E1sico", "Classic code"), 8, !s.Advanced && s.Preset == 0);
+        var elven = Radio(Language.T("Grabado \u00E9lfico", "Elvish engraving"), 28, !s.Advanced && s.Preset == 1);
+        var holo = Radio(Language.T("Holograma", "Hologram"), 48, !s.Advanced && s.Preset == 2);
+        var stone = Radio(Language.T("Runas de piedra", "Stone runes"), 68, !s.Advanced && s.Preset == 3);
+        var tube = Radio(Language.T("Terminal retro", "Retro terminal"), 88, !s.Advanced && s.Preset == 4);
+        var hacker = Radio("Hacker", 108, !s.Advanced && s.Preset == 5);
+        var vibe = Radio("Vibe coding", 128, !s.Advanced && s.Preset == 6);
+        var chronicle = Radio(Language.T("Cr\u00F3nica estelar", "Star chronicle"), 148, !s.Advanced && s.Preset == 7);
+        var own = Radio(Language.T("Personalizado", "Custom"), 168, s.Advanced);
 
         // Below the list: what the chosen preset looks like and who made its font.
         var presetNote = new LinkLabel { Location = new Point(34, 196), Size = new Size(326, 36), ForeColor = SystemColors.GrayText };
         Controls.Add(presetNote);
-        var elvenFont = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 30), Width = 206 };
+        var elvenFont = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 26), Width = 206 };
         elvenFont.Items.AddRange(new object[] { Language.T("Letra: Alcarin", "Lettering: Alcarin"), Language.T("Letra: Artano (caligr\u00E1fica)", "Lettering: Artano (calligraphic)") });
         elvenFont.SelectedIndex = s.ElvishFont;
         Controls.Add(elvenFont);
+        var variant = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 146), Width = 206 };
+        variant.Items.AddRange(new object[] { Language.T("Cinematogr\u00E1fica", "Cinematic"), Language.T("Gal\u00E1ctica (Aurebesh)", "Galactic (Aurebesh)") });
+        variant.SelectedIndex = s.ChronicleFont;
+        Controls.Add(variant);
+        // The chronicle also lets its text be chosen here.
+        var storyLabel = new Label { Text = Language.T("Texto", "Text"), Location = new Point(34, 276), AutoSize = true };
+        var story = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(100, 272), Width = 256 };
+        var storyText = new TextBox { Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.Vertical, MaxLength = OwnLength, Location = new Point(34, 304), Size = new Size(322, 150) };
+        var storyHelp = new Label { Text = Language.T("Cada l\u00EDnea es un p\u00E1rrafo. Empieza los t\u00EDtulos con >", "Each line is a paragraph. Start titles with >"), ForeColor = SystemColors.GrayText, Location = new Point(34, 458), AutoSize = true };
+        Controls.AddRange(new Control[] { storyLabel, story, storyText, storyHelp });
         var presetGet = SmallButton(Language.T("Descargar", "Download"), 34, 238, 100);
         var presetAdd = SmallButton(Language.T("A\u00F1adir archivo...", "Add file..."), 140, 238, 120);
 
         var speed = Slider(Language.T("Velocidad", "Speed"), 0, 1, 10, s.Speed);
-        var density = Slider(Language.T("Densidad", "Density"), 28, 1, 10, s.Density);
+        var densityLabel = AddLabel("", 32); // the stars, in the chronicle
+        var density = Slider(null, 28, 1, 10, s.Density);
         var size = Slider(Language.T("Tama\u00F1o de letra", "Letter size"), 56, 10, 40, s.Size);
         var direction = Choice(Language.T("Direcci\u00F3n", "Direction"), 88, s.Direction, Language.T("Hacia abajo", "Down"), Language.T("Hacia arriba", "Up"), Language.T("Hacia la derecha", "Right"), Language.T("Hacia la izquierda", "Left"));
-        var effect = Choice(Language.T("Estilo", "Style"), 116, s.Effect, Language.T("Lluvia: golpe y estela", "Rain: bright head and trail"), Language.T("Grabado: surge y se desvanece", "Engraving: fades in and out"), Language.T("Fuego: se traza con brasas", "Fire: traced with embers"), Language.T("Holograma: ambiente luminoso", "Hologram: lit backdrop"), Language.T("Holograma: fondo plano", "Hologram: plain background"), Language.T("Runas: talladas en piedra", "Runes: carved in stone"), Language.T("Terminal: monitor antiguo", "Terminal: old monitor"), Language.T("Hacker: ventanas de c\u00F3digo", "Hacker: code windows"), Language.T("Vibe coding: asistente", "Vibe coding: assistant"));
+        var effect = Choice(Language.T("Estilo", "Style"), 116, s.Effect, Language.T("Lluvia: golpe y estela", "Rain: bright head and trail"), Language.T("Grabado: surge y se desvanece", "Engraving: fades in and out"), Language.T("Fuego: se traza con brasas", "Fire: traced with embers"), Language.T("Holograma: ambiente luminoso", "Hologram: lit backdrop"), Language.T("Holograma: fondo plano", "Hologram: plain background"), Language.T("Runas: talladas en piedra", "Runes: carved in stone"), Language.T("Terminal: monitor antiguo", "Terminal: old monitor"), Language.T("Hacker: ventanas de c\u00F3digo", "Hacker: code windows"), Language.T("Vibe coding: asistente", "Vibe coding: assistant"), Language.T("Cr\u00F3nica: texto entre estrellas", "Chronicle: text among stars"));
         var lettersLabel = AddLabel(Language.T("Letras", "Spacing"), 144);
         var letters = Choice(null, 144, s.Joined ? 1 : 0, Language.T("En cuadr\u00EDcula", "On a grid"), Language.T("Unidas, como escritura", "Joined, like handwriting"));
         // The terminal does not use the spacing, so its own option takes that place.
@@ -5084,6 +5849,11 @@ class SettingsForm : Form
         windows.Width = 50;
         var varied = new CheckBox { Text = Language.T("Colores variados", "Varied colors"), Checked = s.VariedColors, AutoSize = true, Location = new Point(200, 143) };
         options.Controls.Add(varied);
+        var tiltLabel = AddLabel(Language.T("Inclinaci\u00F3n", "Tilt"), 144);
+        var tilt = Slider(null, 140, 1, 10, s.Tilt);
+        tilt.Width = 130;
+        var nebula = new CheckBox { Text = Language.T("Nebulosa", "Nebula"), Checked = s.Nebula, AutoSize = true, Location = new Point(262, 143) };
+        options.Controls.Add(nebula);
         var mode = Choice(Language.T("Modo de color", "Color mode"), 172, s.ColorMode, Language.T("Un color fijo", "Single color"), Language.T("Cambiante (todo a la vez)", "Cycling (all together)"), Language.T("Arco\u00EDris (cada letra)", "Rainbow (each letter)"));
 
         var colorLabel = AddLabel("Color", 202);
@@ -5096,10 +5866,10 @@ class SettingsForm : Form
         back.Width = color.Width = 75;
 
         // In the order of the list; the last one is any other font.
-        string[] styles = { "", Settings.Elvish, Settings.Calligraphic, Settings.Aurebesh, Settings.Runes, Settings.Terminal, Settings.Code };
+        string[] styles = { "", Settings.Elvish, Settings.Calligraphic, Settings.Aurebesh, Settings.Runes, Settings.Terminal, Settings.Code, Settings.News };
         int chosen = Array.IndexOf(styles, s.FontName);
         var style = Choice(Language.T("Fuente", "Font"), 234, chosen < 0 ? styles.Length : chosen,
-                           Language.T("Cl\u00E1sica", "Classic"), Language.T("\u00C9lfica (Alcarin)", "Elvish (Alcarin)"), Language.T("\u00C9lfica (Artano)", "Elvish (Artano)"), Language.T("Holograma (Aurebesh)", "Hologram (Aurebesh)"), Language.T("Piedra (runas)", "Stone (runes)"), Language.T("Terminal (VT323)", "Terminal (VT323)"), Language.T("C\u00F3digo (JetBrains Mono)", "Code (JetBrains Mono)"), Language.T("Personalizada", "Custom"));
+                           Language.T("Cl\u00E1sica", "Classic"), Language.T("\u00C9lfica (Alcarin)", "Elvish (Alcarin)"), Language.T("\u00C9lfica (Artano)", "Elvish (Artano)"), Language.T("Holograma (Aurebesh)", "Hologram (Aurebesh)"), Language.T("Piedra (runas)", "Stone (runes)"), Language.T("Terminal (VT323)", "Terminal (VT323)"), Language.T("C\u00F3digo (JetBrains Mono)", "Code (JetBrains Mono)"), Language.T("Cr\u00F3nica (News Cycle)", "Chronicle (News Cycle)"), Language.T("Personalizada", "Custom"));
         var systemLabel = AddLabel(Language.T("Fuente del sistema", "System font"), 264);
         var fonts = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(135, 260), Width = 175, DropDownWidth = 260 };
         foreach (string family in Fonts.Families()) fonts.Items.Add(family);
@@ -5126,7 +5896,10 @@ class SettingsForm : Form
         options.Controls.Add(download);
         options.Controls.Add(addFile);
 
-        var textMode = Choice(Language.T("Texto", "Text"), 328, s.TextMode, Language.T("Aleatorio", "Random"), Language.T("Relato \u00E9lfico", "Elvish tale"), Language.T("Texto propio", "Your own text"), Language.T("Informes del holograma", "Hologram reports"), Language.T("Versos de las runas", "Verses of the runes"), Language.T("Registros del terminal", "Terminal logs"), "Lorem ipsum", Language.T("Programas del hacker", "Hacker programs"), Language.T("Charlas con el asistente", "Chats with the assistant"));
+        var textMode = Choice(Language.T("Texto", "Text"), 328, s.TextMode, Language.T("Aleatorio", "Random"), Language.T("Relato \u00E9lfico", "Elvish tale"), Language.T("Texto propio", "Your own text"), Language.T("Informes del holograma", "Hologram reports"), Language.T("Versos de las runas", "Verses of the runes"), Language.T("Registros del terminal", "Terminal logs"), "Lorem ipsum", Language.T("Programas del hacker", "Hacker programs"), Language.T("Charlas con el asistente", "Chats with the assistant"), Language.T("Cr\u00F3nicas estelares", "Star chronicles"));
+        int[] stories = { 9, 6, 2, 1, 3, 4, 5, 7, 8, 0 }; // the same texts, the most fitting first
+        foreach (int text in stories) story.Items.Add(textMode.Items[text]);
+        story.SelectedIndex = Array.IndexOf(stories, s.ChronicleText);
         AddLabel(Language.T("Caracteres", "Characters"), 358);
         var set = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(135, 354), Width = 210 };
         set.Items.AddRange(new object[] { Language.T("Los de la fuente", "From the font"), Language.T("Binario", "Binary"), Language.T("Letras y n\u00FAmeros", "Letters and numbers"), Language.T("Personalizados", "Custom") });
@@ -5134,7 +5907,7 @@ class SettingsForm : Form
         options.Controls.Add(set);
         // One box for both: the custom characters, or the user's own text.
         var customLabel = AddLabel(Language.T("Personalizados", "Custom"), 388);
-        var custom = new TextBox { Location = new Point(135, 384), Width = 210 };
+        var custom = new TextBox { Multiline = true, WordWrap = false, Location = new Point(135, 384), Size = new Size(210, 23) }; // keeps the paragraphs of the own text
         options.Controls.Add(custom);
         string ownChars = s.CustomChars, ownText = s.OwnText;
         bool filling = false;
@@ -5145,8 +5918,9 @@ class SettingsForm : Form
             set.Enabled = textMode.SelectedIndex == 0;
             custom.Enabled = own2 || (set.Enabled && set.SelectedIndex == 3);
             customLabel.Text = own2 ? Language.T("Tu texto", "Your text") : Language.T("Personalizados", "Custom");
-            custom.MaxLength = own2 ? 1000 : 100;
+            custom.MaxLength = own2 ? OwnLength : 100;
             custom.Text = own2 ? ownText : ownChars;
+            storyText.Text = ownText.Replace("\r", "").Replace("\n", "\r\n");
             filling = false;
         };
         custom.TextChanged += delegate
@@ -5154,6 +5928,7 @@ class SettingsForm : Form
             if (filling) return;
             if (textMode.SelectedIndex == 2) ownText = custom.Text; else ownChars = custom.Text;
         };
+        storyText.TextChanged += delegate { if (!filling) ownText = storyText.Text; };
         fillBox();
         set.SelectedIndexChanged += delegate { fillBox(); };
         textMode.SelectedIndexChanged += delegate { fillBox(); };
@@ -5169,8 +5944,10 @@ class SettingsForm : Form
             direction.Enabled = effect.SelectedIndex < 3;
             letters.Enabled = direction.Enabled && direction.SelectedIndex >= 2;
             curved.Visible = effect.SelectedIndex == 6;
-            windows.Visible = windowsLabel.Visible = varied.Visible = effect.SelectedIndex >= 7;
+            windows.Visible = windowsLabel.Visible = varied.Visible = effect.SelectedIndex == 7 || effect.SelectedIndex == 8;
             letters.Visible = lettersLabel.Visible = effect.SelectedIndex < 6;
+            tilt.Visible = tiltLabel.Visible = nebula.Visible = effect.SelectedIndex == 9;
+            densityLabel.Text = effect.SelectedIndex == 9 ? Language.T("Estrellas", "Stars") : Language.T("Densidad", "Density");
         };
         limits(null, EventArgs.Empty);
         direction.SelectedIndexChanged += limits;
@@ -5186,13 +5963,13 @@ class SettingsForm : Form
         var cancel = new Button { Text = Language.T("Cancelar", "Cancel"), Location = new Point(725, 650), Size = new Size(80, 27), DialogResult = DialogResult.Cancel };
 
         // The fonts with an author to credit, in the order of the "Fuente" list.
-        string[] names = { Fonts.Film, Fonts.Elvish, Fonts.Artano, Fonts.Aurebesh, Fonts.Runes, Fonts.Terminal, Fonts.Code };
-        string[] authors = { Fonts.FilmAuthor, Fonts.ElvishAuthor, Fonts.ArtanoAuthor, Fonts.AurebeshAuthor, Fonts.RunesAuthor, Fonts.TerminalAuthor, Fonts.CodeAuthor };
-        string[] pages = { Fonts.FilmPage, Fonts.ElvishPage, Fonts.ArtanoPage, Fonts.AurebeshPage, Fonts.RunesPage, Fonts.TerminalPage, Fonts.CodePage };
-        string[] prefixes = { "MatrixCodeNfi", "AlcarinTengwar", "TengwarArtano", "AurebeshAF", "CalligraphyDragonRunes", "VT323", "JetBrainsMono" };
+        string[] names = { Fonts.Film, Fonts.Elvish, Fonts.Artano, Fonts.Aurebesh, Fonts.Runes, Fonts.Terminal, Fonts.Code, Fonts.News };
+        string[] authors = { Fonts.FilmAuthor, Fonts.ElvishAuthor, Fonts.ArtanoAuthor, Fonts.AurebeshAuthor, Fonts.RunesAuthor, Fonts.TerminalAuthor, Fonts.CodeAuthor, Fonts.NewsAuthor };
+        string[] pages = { Fonts.FilmPage, Fonts.ElvishPage, Fonts.ArtanoPage, Fonts.AurebeshPage, Fonts.RunesPage, Fonts.TerminalPage, Fonts.CodePage, Fonts.NewsPage };
+        string[] prefixes = { "MatrixCodeNfi", "AlcarinTengwar", "TengwarArtano", "AurebeshAF", "CalligraphyDragonRunes", "VT323", "JetBrainsMono", "NewsCycle" };
         Func<int, bool> available = font => font == 0 ? Fonts.FilmAvailable : font == 1 ? Fonts.ElvishAvailable
-            : font == 2 ? Fonts.ArtanoAvailable : font == 3 ? Fonts.AurebeshAvailable : font == 4 ? Fonts.RunesAvailable : font == 5 ? Fonts.TerminalAvailable : Fonts.CodeAvailable;
-        Func<int> presetFont = () => elven.Checked ? 1 + elvenFont.SelectedIndex : holo.Checked ? 3 : stone.Checked ? 4 : tube.Checked ? 5 : hacker.Checked || vibe.Checked ? 6 : 0;
+            : font == 2 ? Fonts.ArtanoAvailable : font == 3 ? Fonts.AurebeshAvailable : font == 4 ? Fonts.RunesAvailable : font == 5 ? Fonts.TerminalAvailable : font == 6 ? Fonts.CodeAvailable : Fonts.NewsAvailable;
+        Func<int> presetFont = () => elven.Checked ? 1 + elvenFont.SelectedIndex : holo.Checked ? 3 : stone.Checked ? 4 : tube.Checked ? 5 : hacker.Checked || vibe.Checked ? 6 : chronicle.Checked ? variant.SelectedIndex == 1 ? 3 : 7 : 0;
         // FontSpace refuses downloads from programs, so the film font can only be fetched in the browser.
         Func<int, string> getText = font => font == 0 ? Language.T("Ir a la web", "Visit website") : Language.T("Descargar", "Download");
 
@@ -5206,9 +5983,12 @@ class SettingsForm : Form
                     : tube.Checked ? Language.T("Un monitor antiguo que escribe solo.", "An old monitor, typing on its own.")
                     : hacker.Checked ? Language.T("C\u00F3digo a toda velocidad entre ventanas.", "Code at full speed among busy windows.")
                     : vibe.Checked ? Language.T("Pides cambios y un asistente los programa.", "You ask, and an assistant writes the code.")
+                    : chronicle.Checked ? Language.T("Relatos que se alejan entre las estrellas.", "Tales that drift away among the stars.")
                     : Language.T("Lluvia verde que cae, como en la pel\u00EDcula.", "Green code falling down the screen."),
                    (here ? Language.T("Fuente de ", "Font by ") : Language.T("Falta la fuente de ", "Missing the font by ")) + authors[font] + ".", authors[font]);
             presetNote.Visible = preset;
+            storyLabel.Visible = story.Visible = chronicle.Checked;
+            storyText.Visible = storyHelp.Visible = chronicle.Checked && stories[story.SelectedIndex] == 2;
             presetGet.Visible = presetAdd.Visible = preset && !here;
             presetGet.Text = getText(font);
 
@@ -5230,10 +6010,11 @@ class SettingsForm : Form
             s.TextMode = textMode.SelectedIndex; s.OwnText = ownText;
             s.AllMonitors = monitors.Checked;
             s.Advanced = own.Checked;
-            if (!own.Checked) s.Preset = elven.Checked ? 1 : holo.Checked ? 2 : stone.Checked ? 3 : tube.Checked ? 4 : hacker.Checked ? 5 : vibe.Checked ? 6 : 0;
+            if (!own.Checked) s.Preset = elven.Checked ? 1 : holo.Checked ? 2 : stone.Checked ? 3 : tube.Checked ? 4 : hacker.Checked ? 5 : vibe.Checked ? 6 : chronicle.Checked ? 7 : 0;
             s.FontName = style.SelectedIndex < styles.Length ? styles[style.SelectedIndex] : (string)fonts.SelectedItem;
             s.Windows = windows.SelectedIndex + 1; s.VariedColors = varied.Checked;
             s.ElvishFont = elvenFont.SelectedIndex;
+            s.ChronicleFont = variant.SelectedIndex; s.ChronicleText = stories[story.SelectedIndex]; s.Tilt = tilt.Value; s.Nebula = nebula.Checked;
             s.Direction = direction.SelectedIndex; s.Effect = effect.SelectedIndex; s.Curved = curved.Checked; s.Joined = letters.SelectedIndex == 1;
             s.Bold = bold.Checked; s.Italic = italic.Checked;
         };
@@ -5247,6 +6028,7 @@ class SettingsForm : Form
         EventHandler switched = delegate
         {
             options.Visible = own.Checked;
+            fillBox(); // both views share the text of the user
             fontHelp();
             refresh(null, EventArgs.Empty);
         };
@@ -5262,12 +6044,15 @@ class SettingsForm : Form
         presetGet.Click += delegate { get(presetFont()); };
         presetAdd.Click += delegate { add(presetFont()); };
         elvenFont.SelectedIndexChanged += switched;
+        variant.SelectedIndexChanged += switched;
+        story.SelectedIndexChanged += switched;
+        storyText.TextChanged += refresh;
         hint.LinkClicked += delegate { Open(pages[style.SelectedIndex]); };
         download.Click += delegate { get(style.SelectedIndex); };
         addFile.Click += delegate { add(style.SelectedIndex); };
 
         foreach (var box in new[] { mode, set, fonts, direction, effect, letters, textMode, windows }) box.SelectedIndexChanged += refresh;
-        foreach (var bar in new[] { speed, density, size }) bar.ValueChanged += refresh;
+        foreach (var bar in new[] { speed, density, size, tilt }) bar.ValueChanged += refresh;
         style.SelectedIndexChanged += switched;
         classic.CheckedChanged += switched;
         elven.CheckedChanged += switched;
@@ -5276,12 +6061,14 @@ class SettingsForm : Form
         tube.CheckedChanged += switched;
         hacker.CheckedChanged += switched;
         vibe.CheckedChanged += switched;
+        chronicle.CheckedChanged += switched;
         own.CheckedChanged += switched;
         custom.TextChanged += refresh;
         bold.CheckedChanged += refresh;
         italic.CheckedChanged += refresh;
         curved.CheckedChanged += refresh;
         varied.CheckedChanged += refresh;
+        nebula.CheckedChanged += refresh;
         color.BackColorChanged += refresh;
         back.BackColorChanged += refresh;
         Load += switched; // after DPI scaling, so the preview has its final size
@@ -5394,7 +6181,7 @@ class SettingsForm : Form
 
     TrackBar Slider(string label, int y, int min, int max, int value)
     {
-        AddLabel(label, y + 4);
+        if (label != null) AddLabel(label, y + 4);
         var t = new TrackBar { AutoSize = false, Minimum = min, Maximum = max, Value = value, Location = new Point(125, y), Size = new Size(225, 28), TickStyle = TickStyle.None };
         options.Controls.Add(t);
         return t;
