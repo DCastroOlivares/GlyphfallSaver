@@ -26,6 +26,8 @@ Con «Personalizado» puedes ajustar: velocidad, densidad, tamaño de letra, dir
 color de fondo, color de las letras (fijo, cambiante o arcoíris por letra), fuente (clásica, élfica o personalizada: del sistema o un archivo .ttf/.otf), caracteres (los de la fuente, binario, letras y números o propios) y lluvia en todos los monitores
 o solo en el principal. La ventana muestra una vista previa en vivo.
 
+La ventana aparece en español si Windows está en español, y en inglés con cualquier otro idioma.
+
 La opción de fuente «Clásica» usa **Matrix Code NFI** si está instalada o si su archivo `.otf` está junto a `GlyphfallSaver.scr`;
 si no, usa MS Gothic.
 

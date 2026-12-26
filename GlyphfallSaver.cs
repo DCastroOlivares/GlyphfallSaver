@@ -161,12 +161,32 @@ public class Settings
     }
 }
 
-// Approximate letter-by-letter transcription of Spanish text into Tengwar (ConScript Unicode code points).
+// Spanish when Windows is displayed in Spanish; English for every other language.
+static class Language
+{
+    public static string T(string spanish, string english)
+    {
+        return System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es" ? spanish : english;
+    }
+}
+
+// Approximate letter-by-letter transcription of Spanish or English text into Tengwar (ConScript Unicode code points).
 // Vowels are marks over the previous consonant, or over a short carrier when there is none.
 static class Tengwar
 {
-    // Original text written for this project.
-    public const string Tale =
+    // Original text written for this project, in the user's language.
+    public static string Tale { get { return Language.T(SpanishTale, EnglishTale); } }
+
+    const string EnglishTale =
+        "Beneath the sleeping mountains burns a flame that no one lit. " +
+        "Travellers cross the ancient wood when the moon touches the river, and the stars keep the name of every path. " +
+        "A smith with grey hands forged the night in metal and wrote upon it a song of fire. " +
+        "Whoever reads it will hear the distant sea, the wind in the towers and the footsteps of forgotten kings. " +
+        "Do not fear the shadow, wanderer, for every ember remembers the sun. " +
+        "Follow the silver light to the door of stone, leave your fear there and return with the dawn. " +
+        "Then the white trees will bloom, and the old song will be told once more beside the hearth.";
+
+    const string SpanishTale =
         "Bajo las monta\u00F1as dormidas arde una llama que nadie encendi\u00F3. " +
         "Los viajeros cruzan el bosque antiguo cuando la luna toca el r\u00EDo, y las estrellas guardan el nombre de cada sendero. " +
         "Un herrero de manos grises forj\u00F3 la noche en metal y escribi\u00F3 en ella un canto de fuego. " +
@@ -223,6 +243,8 @@ static class Tengwar
             }
             string sign;
             if (c == 'c' && next == 'h') { sign = "\uE002"; i++; }
+            else if (c == 't' && next == 'h') { sign = "\uE008"; i++; }
+            else if (c == 's' && next == 'h') { sign = "\uE00A"; i++; }
             else if (c == 'l' && next == 'l') { sign = "\uE023"; i++; }
             else if (c == 'r' && next == 'r') { sign = "\uE021"; i++; }
             else if ((c == 'q' || c == 'g') && next == 'u' && i + 2 < plain.Length && "ei".IndexOf(plain[i + 2]) >= 0)
@@ -1179,41 +1201,41 @@ class SettingsForm : Form
         StartPosition = FormStartPosition.CenterScreen;
 
         // Three choices; only "Personalizado" shows the detailed options below.
-        var classic = Radio("C\u00F3digo cl\u00E1sico", 10, !s.Advanced && s.Preset == 0);
-        var elven = Radio("Grabado \u00E9lfico", 68, !s.Advanced && s.Preset == 1);
-        var own = Radio("Personalizado", 126, s.Advanced);
+        var classic = Radio(Language.T("C\u00F3digo cl\u00E1sico", "Classic code"), 10, !s.Advanced && s.Preset == 0);
+        var elven = Radio(Language.T("Grabado \u00E9lfico", "Elvish engraving"), 68, !s.Advanced && s.Preset == 1);
+        var own = Radio(Language.T("Personalizado", "Custom"), 126, s.Advanced);
 
         // Under each preset: what it looks like and who made its font.
         var classicNote = Note(34, 32, 326);
         var elvenNote = Note(34, 90, 232);
         var elvenFont = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 66), Width = 206 };
-        elvenFont.Items.AddRange(new object[] { "Letra: Alcarin", "Letra: Artano (caligr\u00E1fica)" });
+        elvenFont.Items.AddRange(new object[] { Language.T("Letra: Alcarin", "Lettering: Alcarin"), Language.T("Letra: Artano (caligr\u00E1fica)", "Lettering: Artano (calligraphic)") });
         elvenFont.SelectedIndex = s.ElvishFont;
         Controls.Add(elvenFont);
-        var classicWeb = SmallButton("Ir a la web", 150, 8, 90);
-        var classicAdd = SmallButton("A\u00F1adir archivo...", 244, 8, 112);
-        var elvenGet = SmallButton("Descargar", 268, 100, 88);
+        var classicWeb = SmallButton(Language.T("Ir a la web", "Visit website"), 150, 8, 90);
+        var classicAdd = SmallButton(Language.T("A\u00F1adir archivo...", "Add file..."), 244, 8, 112);
+        var elvenGet = SmallButton(Language.T("Descargar", "Download"), 268, 100, 88);
 
-        var speed = Slider("Velocidad", 0, 1, 10, s.Speed);
-        var density = Slider("Densidad", 28, 1, 10, s.Density);
-        var size = Slider("Tama\u00F1o de letra", 56, 10, 40, s.Size);
-        var direction = Choice("Direcci\u00F3n", 88, s.Direction, "Hacia abajo", "Hacia arriba", "Hacia la derecha", "Hacia la izquierda");
-        var effect = Choice("Estilo", 116, s.Effect, "Lluvia: golpe y estela", "Grabado: surge y se desvanece", "Fuego: se traza con brasas");
-        var letters = Choice("Letras", 144, s.Joined ? 1 : 0, "En cuadr\u00EDcula", "Unidas, como escritura");
-        var mode = Choice("Modo de color", 172, s.ColorMode, "Un color fijo", "Cambiante (todo a la vez)", "Arco\u00EDris (cada letra)");
+        var speed = Slider(Language.T("Velocidad", "Speed"), 0, 1, 10, s.Speed);
+        var density = Slider(Language.T("Densidad", "Density"), 28, 1, 10, s.Density);
+        var size = Slider(Language.T("Tama\u00F1o de letra", "Letter size"), 56, 10, 40, s.Size);
+        var direction = Choice(Language.T("Direcci\u00F3n", "Direction"), 88, s.Direction, Language.T("Hacia abajo", "Down"), Language.T("Hacia arriba", "Up"), Language.T("Hacia la derecha", "Right"), Language.T("Hacia la izquierda", "Left"));
+        var effect = Choice(Language.T("Estilo", "Style"), 116, s.Effect, Language.T("Lluvia: golpe y estela", "Rain: bright head and trail"), Language.T("Grabado: surge y se desvanece", "Engraving: fades in and out"), Language.T("Fuego: se traza con brasas", "Fire: traced with embers"));
+        var letters = Choice(Language.T("Letras", "Spacing"), 144, s.Joined ? 1 : 0, Language.T("En cuadr\u00EDcula", "On a grid"), Language.T("Unidas, como escritura", "Joined, like handwriting"));
+        var mode = Choice(Language.T("Modo de color", "Color mode"), 172, s.ColorMode, Language.T("Un color fijo", "Single color"), Language.T("Cambiante (todo a la vez)", "Cycling (all together)"), Language.T("Arco\u00EDris (cada letra)", "Rainbow (each letter)"));
 
         var colorLabel = AddLabel("Color", 202);
         var color = Swatch(s.Color, 198);
         mode.SelectedIndexChanged += delegate { color.Visible = colorLabel.Visible = mode.SelectedIndex == 0; };
         color.Visible = colorLabel.Visible = s.ColorMode == 0;
-        AddLabel("Fondo", 202).Left = 225;
+        AddLabel(Language.T("Fondo", "Back"), 202).Left = 225;
         var back = Swatch(s.Background, 198);
         back.Left = 270;
         back.Width = color.Width = 75;
 
-        var style = Choice("Fuente", 234, s.FontName == "" ? 0 : s.FontName == Settings.Elvish ? 1 : s.FontName == Settings.Calligraphic ? 2 : 3,
-                           "Cl\u00E1sica", "\u00C9lfica (Alcarin)", "\u00C9lfica (Artano)", "Personalizada");
-        var systemLabel = AddLabel("Fuente del sistema", 264);
+        var style = Choice(Language.T("Fuente", "Font"), 234, s.FontName == "" ? 0 : s.FontName == Settings.Elvish ? 1 : s.FontName == Settings.Calligraphic ? 2 : 3,
+                           Language.T("Cl\u00E1sica", "Classic"), Language.T("\u00C9lfica (Alcarin)", "Elvish (Alcarin)"), Language.T("\u00C9lfica (Artano)", "Elvish (Artano)"), Language.T("Personalizada", "Custom"));
+        var systemLabel = AddLabel(Language.T("Fuente del sistema", "System font"), 264);
         var fonts = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(135, 260), Width = 175, DropDownWidth = 260 };
         foreach (string family in Fonts.Families()) fonts.Items.Add(family);
         string current = s.FontName != "" && !Settings.IsElvish(s.FontName) ? s.FontName : Settings.DefaultFont;
@@ -1221,10 +1243,10 @@ class SettingsForm : Form
         fonts.SelectedItem = current;
         options.Controls.Add(fonts);
         var browse = new Button { Text = "...", Location = new Point(315, 259), Size = new Size(30, 25) };
-        new ToolTip().SetToolTip(browse, "Usar un archivo .ttf u .otf");
+        new ToolTip().SetToolTip(browse, Language.T("Usar un archivo .ttf u .otf", "Use a .ttf or .otf file"));
         browse.Click += delegate
         {
-            using (var dialog = new OpenFileDialog { Filter = "Fuentes (*.ttf;*.otf)|*.ttf;*.otf" })
+            using (var dialog = new OpenFileDialog { Filter = Language.T("Fuentes (*.ttf;*.otf)|*.ttf;*.otf", "Fonts (*.ttf;*.otf)|*.ttf;*.otf") })
                 if (dialog.ShowDialog(this) == DialogResult.OK)
                 {
                     if (!fonts.Items.Contains(dialog.FileName)) fonts.Items.Add(dialog.FileName);
@@ -1234,19 +1256,19 @@ class SettingsForm : Form
         options.Controls.Add(browse);
         var hint = new LinkLabel { Location = new Point(135, 257), Size = new Size(220, 36), ForeColor = SystemColors.GrayText };
         options.Controls.Add(hint);
-        var download = new Button { Text = "Descargar", Location = new Point(135, 292), Size = new Size(90, 26) };
-        var addFile = new Button { Text = "A\u00F1adir archivo...", Location = new Point(230, 292), Size = new Size(115, 26) };
+        var download = new Button { Text = Language.T("Descargar", "Download"), Location = new Point(135, 292), Size = new Size(90, 26) };
+        var addFile = new Button { Text = Language.T("A\u00F1adir archivo...", "Add file..."), Location = new Point(230, 292), Size = new Size(115, 26) };
         options.Controls.Add(download);
         options.Controls.Add(addFile);
 
-        var textMode = Choice("Texto", 328, s.TextMode, "Aleatorio", "Relato \u00E9lfico", "Texto propio");
-        AddLabel("Caracteres", 358);
+        var textMode = Choice(Language.T("Texto", "Text"), 328, s.TextMode, Language.T("Aleatorio", "Random"), Language.T("Relato \u00E9lfico", "Elvish tale"), Language.T("Texto propio", "Your own text"));
+        AddLabel(Language.T("Caracteres", "Characters"), 358);
         var set = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(135, 354), Width = 210 };
-        set.Items.AddRange(new object[] { "Los de la fuente", "Binario", "Letras y n\u00FAmeros", "Personalizados" });
+        set.Items.AddRange(new object[] { Language.T("Los de la fuente", "From the font"), Language.T("Binario", "Binary"), Language.T("Letras y n\u00FAmeros", "Letters and numbers"), Language.T("Personalizados", "Custom") });
         set.SelectedIndex = s.CharSet;
         options.Controls.Add(set);
         // One box for both: the custom characters, or the user's own text.
-        var customLabel = AddLabel("Personalizados", 388);
+        var customLabel = AddLabel(Language.T("Personalizados", "Custom"), 388);
         var custom = new TextBox { Location = new Point(135, 384), Width = 210 };
         options.Controls.Add(custom);
         string ownChars = s.CustomChars, ownText = s.OwnText;
@@ -1257,7 +1279,7 @@ class SettingsForm : Form
             filling = true;
             set.Enabled = textMode.SelectedIndex == 0;
             custom.Enabled = own2 || (set.Enabled && set.SelectedIndex == 3);
-            customLabel.Text = own2 ? "Tu texto" : "Personalizados";
+            customLabel.Text = own2 ? Language.T("Tu texto", "Your text") : Language.T("Personalizados", "Custom");
             custom.MaxLength = own2 ? 1000 : 100;
             custom.Text = own2 ? ownText : ownChars;
             filling = false;
@@ -1270,32 +1292,32 @@ class SettingsForm : Form
         fillBox();
         set.SelectedIndexChanged += delegate { fillBox(); };
         textMode.SelectedIndexChanged += delegate { fillBox(); };
-        AddLabel("Estilo de letra", 418);
-        var bold = new CheckBox { Text = "Negrita", Checked = s.Bold, AutoSize = true, Location = new Point(135, 416) };
-        var italic = new CheckBox { Text = "Cursiva", Checked = s.Italic, AutoSize = true, Location = new Point(230, 416) };
+        AddLabel(Language.T("Estilo de letra", "Letter style"), 418);
+        var bold = new CheckBox { Text = Language.T("Negrita", "Bold"), Checked = s.Bold, AutoSize = true, Location = new Point(135, 416) };
+        var italic = new CheckBox { Text = Language.T("Cursiva", "Italic"), Checked = s.Italic, AutoSize = true, Location = new Point(230, 416) };
         options.Controls.Add(bold);
         options.Controls.Add(italic);
         Controls.Add(options);
         letters.Enabled = direction.SelectedIndex >= 2;
         direction.SelectedIndexChanged += delegate { letters.Enabled = direction.SelectedIndex >= 2; };
 
-        var monitors = new CheckBox { Text = "Lluvia en todos los monitores", Checked = s.AllMonitors, AutoSize = true, Location = new Point(15, 612) };
+        var monitors = new CheckBox { Text = Language.T("Lluvia en todos los monitores", "Show on all monitors"), Checked = s.AllMonitors, AutoSize = true, Location = new Point(15, 612) };
         Controls.Add(monitors);
         var preview = new PreviewPanel { Location = new Point(365, 15), Size = new Size(440, 578) };
         Controls.Add(preview);
-        var ok = new Button { Text = "Aceptar", Location = new Point(635, 608), Size = new Size(80, 27) };
-        var cancel = new Button { Text = "Cancelar", Location = new Point(725, 608), Size = new Size(80, 27), DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = Language.T("Aceptar", "OK"), Location = new Point(635, 608), Size = new Size(80, 27) };
+        var cancel = new Button { Text = Language.T("Cancelar", "Cancel"), Location = new Point(725, 608), Size = new Size(80, 27), DialogResult = DialogResult.Cancel };
 
         Action fontHelp = delegate
         {
-            Credit(classicNote, "Lluvia verde que cae, como en la pel\u00EDcula.",
-                   Fonts.FilmAvailable ? "Fuente de " + Fonts.FilmAuthor + "." : "Sin la fuente de " + Fonts.FilmAuthor + ".",
+            Credit(classicNote, Language.T("Lluvia verde que cae, como en la pel\u00EDcula.", "Green code falling down the screen."),
+                   Fonts.FilmAvailable ? Language.T("Fuente de ", "Font by ") + Fonts.FilmAuthor + "." : Language.T("Sin la fuente de ", "Missing the font by ") + Fonts.FilmAuthor + ".",
                    Fonts.FilmAuthor);
             bool ring = elvenFont.SelectedIndex == 1;
             string elvenAuthor = ring ? Fonts.ArtanoAuthor : Fonts.ElvishAuthor;
             bool elvenHere = ring ? Fonts.ArtanoAvailable : Fonts.ElvishAvailable;
-            Credit(elvenNote, "Escritura que traza el fuego, con brasas.",
-                   (elvenHere ? "Fuente de " : "Falta la de ") + elvenAuthor + ".", elvenAuthor);
+            Credit(elvenNote, Language.T("Escritura que traza el fuego, con brasas.", "Writing traced by fire, with embers."),
+                   (elvenHere ? Language.T("Fuente de ", "Font by ") : Language.T("Falta la de ", "Missing: font by ")) + elvenAuthor + ".", elvenAuthor);
             classicWeb.Visible = classicAdd.Visible = !Fonts.FilmAvailable;
             elvenGet.Visible = !elvenHere;
 
@@ -1305,10 +1327,10 @@ class SettingsForm : Form
             hint.Visible = !system;
             string name = pick == 0 ? Fonts.Film : pick == 1 ? Fonts.Elvish : Fonts.Artano;
             string author = pick == 0 ? Fonts.FilmAuthor : pick == 1 ? Fonts.ElvishAuthor : Fonts.ArtanoAuthor;
-            Credit(hint, null, (here ? "" : "Falta ") + name + ", de " + author + ".", author);
+            Credit(hint, null, (here ? "" : Language.T("Falta ", "Missing ")) + name + Language.T(", de ", ", by ") + author + ".", author);
             download.Visible = addFile.Visible = !system && !here;
             // FontSpace refuses downloads from programs, so the film font can only be fetched in the browser.
-            download.Text = pick == 0 ? "Ir a la web" : "Descargar";
+            download.Text = pick == 0 ? Language.T("Ir a la web", "Visit website") : Language.T("Descargar", "Download");
         };
 
         Action collect = delegate
@@ -1430,7 +1452,7 @@ class SettingsForm : Form
         catch (Exception ex)
         {
             if (!(ex is WebException || ex is IOException || ex is UnauthorizedAccessException)) throw;
-            if (MessageBox.Show(this, "No se pudo descargar: " + ex.Message + "\n\n\u00BFAbrir la p\u00E1gina de la fuente?",
+            if (MessageBox.Show(this, Language.T("No se pudo descargar: ", "Could not download: ") + ex.Message + Language.T("\n\n\u00BFAbrir la p\u00E1gina de la fuente?", "\n\nOpen the font's web page?"),
                     Text, MessageBoxButtons.YesNo) == DialogResult.Yes) Open(artano ? Fonts.ArtanoPage : Fonts.ElvishPage);
             return false;
         }
@@ -1439,18 +1461,18 @@ class SettingsForm : Form
 
     bool AddFont(string prefix)
     {
-        using (var dialog = new OpenFileDialog { Filter = "Fuente o .zip|*.ttf;*.otf;*.zip" })
+        using (var dialog = new OpenFileDialog { Filter = Language.T("Fuente o .zip|*.ttf;*.otf;*.zip", "Font or .zip|*.ttf;*.otf;*.zip") })
         {
             if (dialog.ShowDialog(this) != DialogResult.OK) return false;
             try
             {
                 if (Fonts.AddFile(dialog.FileName, prefix)) return true;
-                MessageBox.Show(this, "Ese archivo no contiene la fuente esperada.", Text);
+                MessageBox.Show(this, Language.T("Ese archivo no contiene la fuente esperada.", "That file does not contain the expected font."), Text);
             }
             catch (Exception ex)
             {
                 if (!(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)) throw;
-                MessageBox.Show(this, "No se pudo a\u00F1adir: " + ex.Message, Text);
+                MessageBox.Show(this, Language.T("No se pudo a\u00F1adir: ", "Could not add: ") + ex.Message, Text);
             }
             return false;
         }
