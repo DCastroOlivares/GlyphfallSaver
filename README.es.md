@@ -2,7 +2,7 @@
 
 [English](README.md) | **Español**
 
-Salvapantallas de escritura animada (lluvia de código, escritura élfica de fuego, informes holográficos, runas talladas en piedra, un terminal retro, una pantalla de hacker, una sesión de «vibe coding» y crónicas que se alejan entre las estrellas) para Windows 10 y 11. Un solo archivo C#, sin dependencias.
+Salvapantallas de escritura animada (lluvia de código, escritura élfica de fuego, informes holográficos, runas talladas en piedra, un terminal retro, una pantalla de hacker, una sesión de «vibe coding» y crónicas que se alejan entre las estrellas) para Windows 10 y 11. Escrito en C#, sin dependencias.
 
 ![Vista previa](images/vista-previa.png)
 
@@ -28,7 +28,9 @@ Usa el compilador de .NET Framework que ya incluye Windows:
 powershell -ExecutionPolicy Bypass -File .\compilar.ps1
 ```
 
-`crear-instalador.ps1` genera además el instalador. El número de versión está al principio de `GlyphfallSaver.cs`.
+`crear-instalador.ps1` genera además el instalador. El número de versión está al principio de `src/Program.cs`.
+
+El código está en `src`: `Escenas` tiene un archivo por estilo, `Textos` los textos originales, `Fuentes` las fuentes y `Ventanas` las ventanas.
 
 ## Instalar
 

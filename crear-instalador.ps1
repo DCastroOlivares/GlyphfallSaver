@@ -1,7 +1,7 @@
 # Builds GlyphfallSaver-<version>-Setup.exe: the screensaver and its fonts in a single file.
 $ErrorActionPreference = 'Stop'
 & "$PSScriptRoot\compilar.ps1"
-if ($LASTEXITCODE) { throw 'GlyphfallSaver.cs does not compile.' }
+if ($LASTEXITCODE) { throw 'The screensaver does not compile.' }
 
 # Matrix Code NFI and Tengwar Artano have no permission to be redistributed: only the files listed here are packed.
 $files = 'GlyphfallSaver.scr', 'LICENSE', 'LICENCIA.md', 'fonts/AlcarinTengwar-Regular.ttf', 'fonts/AlcarinTengwar-OFL.txt',
@@ -12,8 +12,8 @@ foreach ($f in $files) {
     if (!(Test-Path "$PSScriptRoot\$f")) { throw "$f is missing." }
 }
 
-# The version is written once, in GlyphfallSaver.cs.
-$attributes = Get-Content "$PSScriptRoot\GlyphfallSaver.cs" | Where-Object { $_ -match '^\[assembly:' }
+# The version is written once, in src/Program.cs.
+$attributes = Get-Content "$PSScriptRoot\src\Program.cs" | Where-Object { $_ -match '^\[assembly:' }
 $version = [regex]::Match("$attributes", 'AssemblyVersion\("(\d+\.\d+\.\d+)').Groups[1].Value
 $shared = Join-Path ([IO.Path]::GetTempPath()) "GlyphfallSaver-version-$PID.cs"
 Set-Content $shared (@('using System.Reflection;') + $attributes)

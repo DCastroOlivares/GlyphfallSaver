@@ -2,7 +2,7 @@
 
 **English** | [Español](README.es.md)
 
-Animated writing screensaver (falling code, Elvish script traced by fire, holographic reports, runes carved in stone, a retro terminal, a hacker's screen, a vibe coding session and chronicles that drift away among the stars) for Windows 10 and 11. A single C# file, no dependencies.
+Animated writing screensaver (falling code, Elvish script traced by fire, holographic reports, runes carved in stone, a retro terminal, a hacker's screen, a vibe coding session and chronicles that drift away among the stars) for Windows 10 and 11. Written in C#, no dependencies.
 
 ![Preview](images/vista-previa.png)
 
@@ -28,7 +28,9 @@ It uses the .NET Framework compiler that already ships with Windows:
 powershell -ExecutionPolicy Bypass -File .\compilar.ps1
 ```
 
-`crear-instalador.ps1` also builds the installer. The version number is at the beginning of `GlyphfallSaver.cs`.
+`crear-instalador.ps1` also builds the installer. The version number is at the beginning of `src/Program.cs`.
+
+The code is in `src`: `Escenas` has one file per style, `Textos` the original texts, `Fuentes` the fonts and `Ventanas` the windows.
 
 ## Install
 
