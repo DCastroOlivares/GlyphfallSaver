@@ -2,13 +2,15 @@
 
 **English** | [Español](README.es.md)
 
-Animated writing screensaver (falling code, Elvish script traced by fire and holographic reports) for Windows 10 and 11. A single C# file, no dependencies.
+Animated writing screensaver (falling code, Elvish script traced by fire, holographic reports and runes carved in stone) for Windows 10 and 11. A single C# file, no dependencies.
 
 ![Preview](images/vista-previa.png)
 
 ![Elvish script and custom text](images/vista-tengwar.png)
 
 ![Hologram](images/vista-holograma.png)
+
+![Stone runes](images/vista-runas.png)
 
 ## Build
 
@@ -25,15 +27,15 @@ If you move or delete the file, Windows stops showing the screensaver.
 
 ## Options
 
-In *Screen Saver Settings* > **Settings**, choose "Classic code", "Elvish engraving", "Hologram" or "Custom".
-"Custom" lets you adjust:
+In *Screen Saver Settings* > **Settings**, choose "Classic code", "Elvish engraving", "Hologram", "Stone runes" or "Custom".
+"Custom" can recreate any of the other modes and lets you adjust:
 
 - **Motion:** speed, density and direction.
-- **Style:** rain with a trail, soft engraving, fire with embers, or a hologram with flicker and interference, on a lit or plain backdrop.
+- **Style:** rain with a trail, soft engraving, fire with embers, a hologram with flicker and interference on a lit or plain backdrop, or glowing runes that carve themselves in stone.
 - **Letters:** size, bold, italic, and spacing on a grid or joined like handwriting (horizontal only).
-- **Color:** background, and letters in a single color, cycling, or a rainbow with one color per letter.
-- **Font:** classic, Elvish, Aurebesh, or custom (a system font or a .ttf/.otf file).
-- **Text:** random, an original Elvish tale, original hologram reports, or your own, with an approximate transcription into Tengwar.
+- **Color:** background (the tint of the rock in the stone style), and letters in a single color, cycling, or a rainbow with one color per letter.
+- **Font:** classic, Elvish, Aurebesh, stone runes, or custom (a system font or a .ttf/.otf file).
+- **Text:** random, an original Elvish tale, original hologram reports, original verses for the runes, or your own, with an approximate transcription into Tengwar or runes.
 - **Characters:** those of the font, binary, letters and numbers, or your own.
 
 You can also show it on every monitor or only on the main one. The window has a live preview, and **View full screen** shows your current choices on your monitors without saving them.
@@ -48,8 +50,9 @@ Font files go in the `fonts` folder, next to `GlyphfallSaver.scr`.
 - **Elvish (Alcarin)** uses Alcarin Tengwar if it is installed or in `fonts`.
 - **Elvish (Artano)** uses Tengwar Artano, which is included in this repository.
 - **Hologram (Aurebesh)** uses Aurebesh AF, also included.
+- **Stone (runes)** uses Calligraphy Dragon Runes, also included.
 
-If a font is missing, the settings window lets you download Alcarin Tengwar, Tengwar Artano or Aurebesh AF, open the Matrix Code NFI website,
+If a font is missing, the settings window lets you download Alcarin Tengwar, Tengwar Artano, Aurebesh AF or Calligraphy Dragon Runes, open the Matrix Code NFI website,
 and add a file you have downloaded (`.zip` works too). If a font has no katakana, choose "Letters and numbers".
 
 ## Credits
@@ -58,11 +61,13 @@ and add a file you have downloaded (`.zip` works too). If a font has no katakana
   Its repository states no license; it is included until a rights holder asks otherwise.
   If you hold the rights and want it removed, please open an issue.
 - [Aurebesh AF](https://aurekfonts.github.io/?font=AurebeshAF) by AurekFonts, dedicated to the public domain (CC0). Included.
+- [Calligraphy Dragon Runes](https://fontlibrary.org/en/font/fountain-pen-dragon-runes), published by hiith under the
+  [SIL Open Font License 1.1](fonts/CalligraphyDragonRunes-OFL.txt). Included. The alphabet it draws was designed by Bethesda Softworks.
 - [Alcarin Tengwar](https://github.com/Tosche/Alcarin-Tengwar) by Toshi Omagari, SIL Open Font License 1.1. Not included.
 - [Matrix Code NFI](https://www.fontspace.com/matrix-code-nfi-font-f11467) © 2003 Norfok Incredible Font Design.
   Free for private use; commercial use requires buying a license from the author. Not included.
 
-This is an unofficial project, not affiliated with or endorsed by Lucasfilm, Disney or any other rights holder.
+This is an unofficial project, not affiliated with or endorsed by Lucasfilm, Disney, Bethesda Softworks or any other rights holder.
 
 ## License
 

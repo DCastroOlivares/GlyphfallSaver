@@ -8,6 +8,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -20,19 +21,20 @@ public class Settings
     public Color Color = Color.FromArgb(0, 230, 70);
     public Color Background = Color.Black;
     public bool Advanced = false; // simple mode uses one of the presets and keeps the advanced values
-    public int Preset = 0;        // 0 classic code, 1 elvish engraving, 2 hologram
+    public int Preset = 0;        // 0 classic code, 1 elvish engraving, 2 hologram, 3 stone runes
     public int Direction = 0; // 0 down, 1 up, 2 right, 3 left
-    public int Effect = 0;    // 0 rain, 1 soft "engraving", 2 traced by fire, 3 hologram with a lit backdrop, 4 hologram on a plain one
+    public int Effect = 0;    // 0 rain, 1 soft "engraving", 2 traced by fire, 3 hologram with a lit backdrop, 4 hologram on a plain one, 5 carved in stone
     public int ElvishFont = 0; // font of the elvish preset: 0 Alcarin, 1 Artano
     public bool Joined = false; // false: square grid; true: letters packed along the writing direction
     public bool Bold = false, Italic = false;
     public const string Elvish = "@tengwar"; // FontName value for the Tengwar preset
     public const string Calligraphic = "@artano";
     public const string Aurebesh = "@aurebesh";
+    public const string Runes = "@runes";
     public static bool IsElvish(string name) { return name == Elvish || name == Calligraphic; }
     public int ColorMode = 0; // 0 fixed, 1 everything cycles together, 2 rainbow (one color per letter)
     public int CharSet = 0;   // 0 katakana, 1 binary, 2 latin, 3 custom
-    public int TextMode = 0;     // 0 random letters, 1 the built-in tale, 2 the user's own text, 3 the built-in reports
+    public int TextMode = 0;     // 0 random letters, 1 the built-in tale, 2 the user's own text, 3 the built-in reports, 4 the verses of the runes
     public string OwnText = "";
     public string CustomChars = "";
     public bool AllMonitors = true;
@@ -49,12 +51,12 @@ public class Settings
             s.Density = Read(k, "Density", s.Density, 1, 10);
             s.Size = Read(k, "Size", s.Size, 10, 40);
             s.Advanced = Read(k, "Advanced", 0, 0, 1) == 1;
-            s.Preset = Read(k, "Preset", s.Preset, 0, 2);
+            s.Preset = Read(k, "Preset", s.Preset, 0, 3);
             s.Direction = Read(k, "Direction", s.Direction, 0, 3);
             s.Bold = Read(k, "Bold", 0, 0, 1) == 1;
             s.Italic = Read(k, "Italic", 0, 0, 1) == 1;
             s.Joined = Read(k, "Joined", 0, 0, 1) == 1;
-            s.Effect = Read(k, "Effect", s.Effect, 0, 4);
+            s.Effect = Read(k, "Effect", s.Effect, 0, 5);
             s.ElvishFont = Read(k, "ElvishFont", 0, 0, 1);
             s.ColorMode = Read(k, "ColorMode", s.ColorMode, 0, 2);
             s.CharSet = Read(k, "CharSet", s.CharSet, 0, 3);
@@ -64,7 +66,7 @@ public class Settings
             s.FontName = k.GetValue("FontName") as string ?? "";
             object back = k.GetValue("Background");
             if (back is int) s.Background = Color.FromArgb(255, Color.FromArgb((int)back));
-            s.TextMode = Read(k, "TextMode", 0, 0, 3);
+            s.TextMode = Read(k, "TextMode", 0, 0, 4);
             s.OwnText = k.GetValue("OwnText") as string ?? "";
             s.CustomChars = k.GetValue("CustomChars") as string ?? "";
         }
@@ -80,9 +82,16 @@ public class Settings
     // The text to write, or null for random letters.
     public string SourceText()
     {
-        string text = TextMode == 1 ? Tengwar.Tale : TextMode == 2 ? OwnText : TextMode == 3 ? Reports.Fill(Reports.Text.Replace(">", ""), new Random(4)) : "";
+        string text = TextMode == 1 ? Tengwar.Tale : TextMode == 2 ? OwnText : TextMode == 3 ? Reports.Fill(Reports.Text.Replace(">", ""), new Random(4)) : TextMode == 4 ? global::Runes.Tale : "";
         text = string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
         return text == "" ? null : text;
+    }
+
+    // The same text as separate paragraphs, for the styles that write in lines; ">" marks a heading.
+    public string[] Paragraphs()
+    {
+        string text = TextMode == 3 ? Reports.Text : TextMode == 4 ? global::Runes.Tale : SourceText();
+        return text == null ? null : text.Split('\n');
     }
 
     // The family to draw with, or the default one when the chosen font is missing.
@@ -91,6 +100,7 @@ public class Settings
         if (FontName == Calligraphic && Fonts.ArtanoAvailable) return Fonts.Artano;
         if (IsElvish(FontName)) return Fonts.ElvishAvailable ? Fonts.Elvish : DefaultFont;
         if (FontName == Aurebesh) return Fonts.AurebeshAvailable ? Fonts.Aurebesh : DefaultFont;
+        if (FontName == Runes) return Fonts.RunesAvailable ? Fonts.Runes : DefaultFont;
         if (FontName != "") return Fonts.Resolve(FontName);
         return Fonts.FilmAvailable ? Fonts.Film : DefaultFont;
     }
@@ -109,6 +119,8 @@ public class Settings
             for (char c = '\uE060'; c <= '\uE069'; c++) tengwar.Append(c);
             return tengwar.ToString();
         }
+        // Letters without C, then the runes for pairs of letters, which are on the digits.
+        if (CharSet == 0 && FontName == Runes && Fonts.RunesAvailable) return "abdefghijklmnopqrstuvwxyz123456789";
         if (CharSet == 2 || (CharSet == 0 && FontName == Aurebesh && Fonts.AurebeshAvailable)) return "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         if (CharSet == 3)
         {
@@ -151,6 +163,15 @@ public class Settings
             p.Background = Color.FromArgb(2, 6, 14);
             p.Density = 6;
             p.Size = 32;
+        }
+        else if (Preset == 3)
+        {
+            p.FontName = Runes;
+            p.Effect = 5;
+            p.TextMode = 4;
+            p.Color = Color.FromArgb(60, 150, 255);
+            p.Background = Color.FromArgb(28, 34, 40);
+            p.Size = 38;
         }
         return p;
     }
@@ -347,6 +368,41 @@ static class Tengwar
     }
 }
 
+// Text for the carved runes: the font has no C, accents or capitals, and its numerals are on the top row of letters.
+static class Runes
+{
+    // Original verses written for this project, in the user's language.
+    public static string Tale { get { return Language.T(SpanishTale, EnglishTale); } }
+
+    const string EnglishTale =
+        "The mountain keeps the voice\nof those who carved the dawn\nunder the ice a light is sleeping\nand wakes when it is named\n" +
+        "Nine winters struck this wall\nand nine times it stood\nwhat is written in stone\nneeds no one to remember it\n" +
+        "Lay your hand on the cold rock\nand listen to it breathe\nolder than the first river\nis the word that waits here\n" +
+        "Wings of storm crossed the sky\nand left their mark behind\nwhoever follows the blue glow\nwill find the hidden door\n" +
+        "Sleep now traveller by the fire\nthe wall will watch the night\nand when the last star fades\nthe stone will be silent again";
+
+    const string SpanishTale =
+        "La monta\u00F1a guarda la voz\nde quienes tallaron el alba\nbajo el hielo duerme una luz\ny despierta si la nombras\n" +
+        "Nueve inviernos la golpearon\ny nueve veces sigui\u00F3 en pie\nlo que se escribe en la piedra\nno necesita memoria\n" +
+        "Apoya la mano en la roca\ny escucha c\u00F3mo respira\nm\u00E1s vieja que el primer r\u00EDo\nes la palabra que espera\n" +
+        "Alas de tormenta cruzaron\ny dejaron aqu\u00ED su marca\nquien siga el brillo azul\nhallar\u00E1 la puerta oculta\n" +
+        "Duerme viajero junto al fuego\nel muro vela la noche\ny al irse la \u00FAltima estrella\nla piedra volver\u00E1 a callar";
+
+    public static string Write(string text)
+    {
+        string plain = text.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var output = new StringBuilder();
+        for (int i = 0; i < plain.Length; i++)
+        {
+            char c = plain[i], next = i + 1 < plain.Length ? plain[i + 1] : ' ';
+            if (c == 'c') output.Append(next == 'e' || next == 'i' ? 's' : 'k');
+            else if (c >= '0' && c <= '9') output.Append("PQWERTYUIO"[c - '0']);
+            else if ((c >= 'a' && c <= 'z') || " .,:;?!-".IndexOf(c) >= 0) output.Append(c);
+        }
+        return output.ToString();
+    }
+}
+
 // Fonts are handled with GDI because GDI+ cannot read OpenType/CFF (.otf) fonts.
 static class Fonts
 {
@@ -418,11 +474,23 @@ static class Fonts
     public const string AurebeshAuthor = "AurekFonts";
     public const string AurebeshPage = "https://aurekfonts.github.io/?font=AurebeshAF";
 
-    static bool? filmAvailable, elvishAvailable, artanoAvailable, aurebeshAvailable;
+    static bool? filmAvailable, elvishAvailable, artanoAvailable, aurebeshAvailable, runesAvailable;
 
     public static bool AurebeshAvailable
     {
         get { return (aurebeshAvailable ?? (aurebeshAvailable = Find(Aurebesh, "AurebeshAF"))).Value; }
+    }
+
+    // CALLIGRAPHY DRAGON RUNES - REMOVE ON REQUEST. Published by "hiith" under the SIL Open Font License 1.1 and included with this project.
+    // The alphabet itself was designed by Bethesda Softworks for one of its games. To withdraw it, delete the two
+    // fonts/CalligraphyDragonRunes files, the "!" line in .gitignore, this block, Settings.Runes and the README credit.
+    public const string Runes = "CalligraphyDragonRunes";
+    public const string RunesAuthor = "hiith";
+    public const string RunesPage = "https://fontlibrary.org/en/font/fountain-pen-dragon-runes";
+
+    public static bool RunesAvailable
+    {
+        get { return (runesAvailable ?? (runesAvailable = Find(Runes, "CalligraphyDragonRunes"))).Value; }
     }
 
     // TENGWAR ARTANO - REMOVE ON REQUEST. By Shankar Sivarajan, with glyphs from Johan Winge's Tengwar Annatar Italic.
@@ -451,7 +519,7 @@ static class Fonts
     static string Folder { get { return Path.Combine(Application.StartupPath, "fonts"); } }
 
     // Forget what was found, after adding a font file.
-    public static void Rescan() { filmAvailable = elvishAvailable = artanoAvailable = aurebeshAvailable = null; }
+    public static void Rescan() { filmAvailable = elvishAvailable = artanoAvailable = aurebeshAvailable = runesAvailable = null; }
 
     // Only called when the user presses the button.
     public static void Download(string font)
@@ -464,6 +532,12 @@ static class Fonts
             {
                 byte[] file = web.DownloadData("https://raw.githubusercontent.com/AurekFonts/AurekFonts.github.io/HEAD/AurebeshAF/AurebeshAF-Canon.otf");
                 File.WriteAllBytes(Path.Combine(Folder, "AurebeshAF-Canon.otf"), file);
+                return;
+            }
+            if (font == Runes)
+            {
+                byte[] file = web.DownloadData("https://raw.githubusercontent.com/posh-crouton/dovahzul-archive/HEAD/fonts/calligraphy-dragon-runes/CalligraphyDragonRunes_Medi.ttf");
+                File.WriteAllBytes(Path.Combine(Folder, "CalligraphyDragonRunes_Medi.ttf"), file);
                 return;
             }
             if (font == Artano)
@@ -579,7 +653,7 @@ static class Fonts
         }
     }
 
-    static void Blur(int[] data, int start, int stride, int count, int radius, int[] line)
+    public static void Blur(int[] data, int start, int stride, int count, int radius, int[] line)
     {
         for (int i = 0; i < count; i++) line[i] = data[start + i * stride];
         int sum = 0;
@@ -702,12 +776,31 @@ static class Fonts
         return ends;
     }
 
-    // A whole line of text: its coverage and, apart, the light it casts around. "margin" is the room left on every side.
-    public static void BuildLine(string face, string text, int size, bool bold, bool italic, int width, int height, int margin,
-                                 out byte[] core, out byte[] glow)
+    // Cuts a text into the lines that fit in the given width, between words where possible.
+    public static List<string> Wrap(string face, string text, int size, bool bold, bool italic, int room)
     {
-        core = new byte[width * height];
-        glow = new byte[width * height];
+        var lines = new List<string>();
+        int[] ends = LetterEnds(face, text, size, bold, italic);
+        int start = 0;
+        while (start < text.Length)
+        {
+            if (text[start] == ' ') { start++; continue; }
+            int origin = start == 0 ? 0 : ends[start - 1], end = start + 1;
+            while (end < text.Length && ends[end] - origin <= room) end++;
+            if (end < text.Length)
+            {
+                int space = text.LastIndexOf(' ', end, end - start);
+                if (space > start) end = space;
+            }
+            lines.Add(text.Substring(start, end - start).TrimEnd());
+            start = end;
+        }
+        return lines;
+    }
+
+    // The coverage of a whole line of text, 0..255. "margin" is the room left on every side.
+    public static int[] Raster(string face, string text, int size, bool bold, bool italic, int width, int height, int margin)
+    {
         var raw = new int[width * height];
         var spec = new LOGFONT { Height = -size, Weight = bold ? 700 : 400, Italic = (byte)(italic ? 1 : 0), CharacterSet = 1, Quality = 4, Face = face };
         IntPtr font = CreateFontIndirect(ref spec);
@@ -729,14 +822,25 @@ static class Fonts
             bmp.UnlockBits(data);
         }
         DeleteObject(font);
-        for (int i = 0; i < raw.Length; i++) raw[i] = core[i] = (byte)raw[i];
+        for (int i = 0; i < raw.Length; i++) raw[i] &= 255;
+        return raw;
+    }
+
+    // A line of text and, apart, the light it casts around.
+    public static void BuildLine(string face, string text, int size, bool bold, bool italic, int width, int height, int margin,
+                                 out byte[] core, out byte[] glow)
+    {
+        int[] raw = Raster(face, text, size, bold, italic, width, height, margin);
+        core = new byte[width * height];
+        glow = new byte[width * height];
+        for (int i = 0; i < raw.Length; i++) core[i] = (byte)raw[i];
         var near = (int[])raw.Clone();
         BlurAll(near, width, height, Math.Max(1, size / 12));
         BlurAll(raw, width, height, Math.Max(1, margin / 2));
         for (int i = 0; i < raw.Length; i++) glow[i] = (byte)Math.Min(190, near[i] * 45 / 100 + raw[i] * 80 / 100);
     }
 
-    static void BlurAll(int[] data, int width, int height, int radius)
+    public static void BlurAll(int[] data, int width, int height, int radius)
     {
         var line = new int[Math.Max(width, height)];
         for (int pass = 0; pass < 2; pass++)
@@ -832,10 +936,32 @@ public abstract class Scene : IDisposable
 
     public static Scene Create(int width, int height, Settings s, int letter, int seed)
     {
+        if (s.Effect == 5) return new Stone(width, height, s, letter, seed);
         return s.Effect >= 3 ? (Scene)new Hologram(width, height, s, letter, seed) : new Rain(width, height, s, letter, seed);
     }
 
     public abstract void Step();
+
+    // A text with the letters that a font can show.
+    protected static string Write(string face, string text)
+    {
+        if (face == Fonts.Runes) return Runes.Write(text);
+        if (face != Fonts.Artano && face != Fonts.Elvish) return text.ToUpperInvariant();
+        var plain = new StringBuilder(); // one letter after another, without the vowel marks
+        foreach (char c in string.Join(" ", Tengwar.Words(text))) if (!Tengwar.IsMark(c)) plain.Append(c);
+        return plain.ToString();
+    }
+
+    protected static string RandomText(Random random, string characters)
+    {
+        var text = new StringBuilder();
+        for (int words = 2 + random.Next(4); words > 0; words--)
+        {
+            for (int n = 2 + random.Next(8); n > 0; n--) text.Append(characters[random.Next(characters.Length)]);
+            if (words > 1) text.Append(' ');
+        }
+        return text.ToString();
+    }
 
     protected static Color FromHue(int degrees)
     {
@@ -904,7 +1030,7 @@ public class Rain : Scene
     {
         rnd = new Random(seed);
         ch = Math.Max(4, cellHeight);
-        cw = Math.Max(3, Settings.IsElvish(s.FontName) || s.FontName == Settings.Aurebesh ? ch : ch * 3 / 4);
+        cw = Math.Max(3, Settings.IsElvish(s.FontName) || s.FontName == Settings.Aurebesh || s.FontName == Settings.Runes ? ch : ch * 3 / 4);
         maskWidth = s.Joined ? ch * 5 / 4 : cw; // packed letters keep their natural width
         direction = s.Direction;
         fire = s.Effect == 2;
@@ -940,14 +1066,8 @@ public class Rain : Scene
         {
             if (text != null)
             {
-                string line;
-                if (tengwar) // one letter per cell, without the vowel marks
-                {
-                    var plain = new StringBuilder();
-                    foreach (char c in string.Join(" ", list)) if (!Tengwar.IsMark(c)) plain.Append(c);
-                    line = plain.ToString();
-                }
-                else line = text.ToUpperInvariant();
+                string line = Write(face, text); // one letter per cell
+                if (line.Trim() == "") line = Write(face, "abc");
                 line += " ";
                 chars = new string(new List<char>(new HashSet<char>(line)).ToArray());
                 glyphCount = chars.Length;
@@ -1240,7 +1360,7 @@ public class Hologram : Scene
     readonly Settings settings;
     readonly string face, characters;
     readonly string[] source;    // paragraphs, null when random; ">" marks a heading
-    readonly bool ambient, tengwar;
+    readonly bool ambient;
     readonly float typing, pitch;
     readonly int scan, grid;
     readonly int[] across, down; // the glow of the backdrop is the product of both, 0..256
@@ -1262,10 +1382,8 @@ public class Hologram : Scene
         back = s.Background;
         highlight = back.GetBrightness() > 0.6f ? Color.Black : Color.White;
         face = s.Face();
-        tengwar = face == Fonts.Artano || face == Fonts.Elvish;
         characters = s.Characters();
-        string text = s.TextMode == 3 ? Reports.Text : s.SourceText();
-        if (text != null) source = text.Split('\n');
+        source = s.Paragraphs();
         typing = 0.15f + s.Speed * 0.12f;    // letters per tick
         pitch = 3.1f - s.Density * 0.11f;    // line spacing, in letters
         scan = Math.Max(2, (int)Math.Round(letter / 10.0));
@@ -1337,39 +1455,20 @@ public class Hologram : Scene
         for (int y = Math.Max(0, line.Y); y < end; y++) p.Dirty[y] = true;
     }
 
-    string RandomText()
-    {
-        var text = new StringBuilder();
-        for (int words = 2 + rnd.Next(4); words > 0; words--)
-        {
-            for (int n = 2 + rnd.Next(8); n > 0; n--) text.Append(characters[rnd.Next(characters.Length)]);
-            if (words > 1) text.Append(' ');
-        }
-        return text.ToString();
-    }
-
-    string Prepare(string text)
-    {
-        if (!tengwar) return text.ToUpperInvariant();
-        var plain = new StringBuilder(); // one letter after another, without the vowel marks
-        foreach (char c in string.Join(" ", Tengwar.Words(text))) if (!Tengwar.IsMark(c)) plain.Append(c);
-        return plain.ToString();
-    }
-
     // False when the panel is full.
     bool AddLine(Panel p)
     {
         bool heading = false;
         if (p.Pending.Count == 0)
         {
-            string text = source == null ? RandomText() : source[p.Source % source.Length];
+            string text = source == null ? RandomText(rnd, characters) : source[p.Source % source.Length];
             heading = source != null && text.StartsWith(">");
             if (heading && p.Lines.Count > 0) p.NextY += (int)(p.Letter * pitch * 0.6f);
-            text = source == null ? text : Prepare(Reports.Fill(text.TrimStart('>'), rnd));
-            if (text.Trim() == "") text = RandomText(); // nothing that can be transcribed
+            text = source == null ? text : Write(face, Reports.Fill(text.TrimStart('>'), rnd));
+            if (text.Trim() == "") text = RandomText(rnd, characters); // nothing that can be transcribed
             int letterSize = heading ? p.Letter * 13 / 10 : p.Letter;
             if (p.NextY + letterSize * pitch > height && p.Lines.Count > 0) return false;
-            Wrap(p, text, letterSize);
+            foreach (string part in Fonts.Wrap(face, text, letterSize, settings.Bold, settings.Italic, Math.Max(letterSize, p.TextRight - p.NextX))) p.Pending.Enqueue(part);
             p.Source++;
         }
         else if (p.NextY + p.Letter * pitch > height && p.Lines.Count > 0) return false;
@@ -1400,27 +1499,6 @@ public class Hologram : Scene
         for (int y = Math.Max(0, line.Y); y < Math.Min(height, line.Y + line.Height); y++) p.Rows[y] = line;
         p.NextY += line.Height;
         return true;
-    }
-
-    // Cuts a paragraph into the lines that fit in the panel, between words where possible.
-    void Wrap(Panel p, string text, int size)
-    {
-        int room = Math.Max(size, p.TextRight - p.NextX);
-        int[] ends = Fonts.LetterEnds(face, text, size, settings.Bold, settings.Italic);
-        int start = 0;
-        while (start < text.Length)
-        {
-            if (text[start] == ' ') { start++; continue; }
-            int origin = start == 0 ? 0 : ends[start - 1], end = start + 1;
-            while (end < text.Length && ends[end] - origin <= room) end++;
-            if (end < text.Length)
-            {
-                int space = text.LastIndexOf(' ', end, end - start);
-                if (space > start) end = space;
-            }
-            p.Pending.Enqueue(text.Substring(start, end - start).TrimEnd());
-            start = end;
-        }
     }
 
     void SetTint(Color value)
@@ -1606,6 +1684,442 @@ public class Hologram : Scene
                 pattern[y * 8 + x] = (byte)(value * 4);
             }
         return pattern;
+    }
+}
+
+// A stone wall where runes carve themselves: each letter appears glowing, cools down and stays engraved until the wall heals.
+// The wall is drawn once; afterwards only the columns of text that are still glowing are drawn again.
+public class Stone : Scene
+{
+    class Line
+    {
+        public int X, Y, Width, Height, Margin;
+        public int[] Carved;              // the engraved wall
+        public byte[] Core, Near, Halo;   // letters, the light at their edge and the light over the stone
+        public int[] Cut, Lit, Spread;    // per column, 0..256: how deep, how bright, how much light reaches it
+        public Color[] Tint;              // per column, only for the rainbow
+        public float Front;               // where it is being engraved
+        public bool Started, Active;
+        public int From, To;              // columns to draw again
+    }
+
+    class Mote { public float X, Y, Vx, Vy, Size; public int Life, Max; public bool Dust; public Color Tint; }
+
+    const int CycleStep = 3, CycleTicks = 8;
+
+    readonly Random rnd;
+    readonly Settings settings;
+    readonly string face, characters;
+    readonly string[] source;     // paragraphs, null when random
+    readonly int letter;
+    readonly float speed, pitch;
+    readonly Color peak;          // the wall in full light
+    readonly int[] wall;
+    readonly float[] relief, shade;
+    readonly byte[] gain;         // how much each point of the wall reflects the glow
+
+    readonly List<Line> lines = new List<Line>();
+    readonly Queue<string> pending = new Queue<string>(), page = new Queue<string>();
+    readonly List<Mote> motes = new List<Mote>();
+    readonly List<KeyValuePair<int, int>> underMotes = new List<KeyValuePair<int, int>>();
+    int next, wait, phase, tick, pageY, pageShift; // phases: 0 bare wall, 1 engraving, 2 finished, 3 healing
+    float heal = 1;
+
+    public Stone(int width, int height, Settings s, int cellHeight, int seed) : base(width, height, s.Background)
+    {
+        rnd = new Random(seed);
+        settings = s;
+        letter = Math.Max(6, (int)Math.Min(cellHeight * 2.8f, width / 11f)); // carved letters are large
+        speed = letter * (0.06f + s.Speed * 0.03f);
+        pitch = 2.3f - s.Density * 0.06f;
+        face = s.Face();
+        characters = s.Characters();
+        source = s.Paragraphs();
+        if (source != null) next = rnd.Next(source.Length);
+
+        // The background color, as seen in the half-light; black means plain grey-blue stone.
+        Color b = s.Background;
+        peak = Math.Max(b.R, Math.Max(b.G, b.B)) < 8 ? Color.FromArgb(112, 136, 160)
+            : Color.FromArgb(Math.Min(235, b.R * 4), Math.Min(235, b.G * 4), Math.Min(235, b.B * 4));
+
+        relief = new float[width * height];
+        shade = new float[width * height];
+        gain = new byte[width * height];
+        wall = new int[width * height];
+        BuildWall(seed);
+        Array.Copy(wall, pixels, wall.Length);
+        NewPage();
+    }
+
+    // Soft relief with stains, chips and a few cracks. The large shapes are computed on a coarser grid on very large screens.
+    void BuildWall(int seed)
+    {
+        double scale = Math.Max(0.6, Math.Max(width, height) / 1280.0), fineScale = Math.Min(scale, 1.4);
+        double ox = (seed & 1023) * 13.7, oy = (seed >> 10 & 1023) * 11.3;
+        int step = Math.Max(1, (int)Math.Round(Math.Max(width, height) / 1900.0));
+        int gw = width / step + 2, gh = height / step + 2;
+        var rough = new float[gw * gh];
+        var tone = new float[gw * gh];
+        Parallel.For(0, gh, j =>
+        {
+            for (int i = 0; i < gw; i++)
+            {
+                double x = i * step / scale + ox, y = j * step / scale + oy;
+                double wx = Noise(x / 200, y / 200, 4) * 0.8, wy = Noise(x / 200 + 31, y / 200 + 7, 4) * 0.8;
+                double big = Noise(x / 300 + wx, y / 240 + wy, 5), medium = Noise(x / 45 + 4, y / 45, 4);
+                double edge = Noise(x / 300 + wx * 0.9 + 9, y / 300 + wy * 0.9 + 3, 5) - 0.5;
+                double crack = Math.Exp(-edge * edge / 0.000005) * Math.Min(1, Math.Max(0, Noise(x / 330 + 70, y / 330, 3) * 4 - 1.7));
+                double chip = Math.Max(0, medium - 0.66) * 9, stain = Noise(x / 120 + wx * 2 + 50, y / 120 + wy * 2, 5);
+                rough[j * gw + i] = (float)((big * 26 + medium * 4 - crack * 3 - chip * 2) * scale);
+                tone[j * gw + i] = (float)((0.70 + 0.75 * (stain - 0.5) + 0.35 * (medium - 0.5)) * (1 - 0.5 * crack));
+            }
+        });
+        Parallel.For(0, height, y =>
+        {
+            int j = y / step;
+            float v = y % step / (float)step;
+            for (int x = 0; x < width; x++)
+            {
+                int at = j * gw + x / step, p = y * width + x;
+                float u = x % step / (float)step;
+                float a = (1 - u) * (1 - v), b = u * (1 - v), c = (1 - u) * v, d = u * v;
+                float fine = (float)Noise((x + ox) / (7 * fineScale), (y + oy) / (7 * fineScale), 3);
+                relief[p] = rough[at] * a + rough[at + 1] * b + rough[at + gw] * c + rough[at + gw + 1] * d + fine * 1.1f * (float)fineScale;
+                shade[p] = tone[at] * a + tone[at + 1] * b + tone[at + gw] * c + tone[at + gw + 1] * d + 0.22f * (fine - 0.5f);
+            }
+        });
+        Parallel.For(0, height, y =>
+        {
+            double ny = (y - height / 2.0) / height;
+            for (int x = 0; x < width; x++)
+            {
+                int p = y * width + x;
+                float light = Light(x, y, 0, 0);
+                gain[p] = (byte)Math.Max(0, Math.Min(255, shade[p] * (0.5f + 0.8f * light) * 128));
+                double nx = (x - width / 2.0) / width;
+                shade[p] *= (float)(0.22 + 0.78 * Math.Exp(-4 * (nx * nx + ny * ny)));
+                wall[p] = Rock(shade[p] * light, (float)Hash(x + 5000, y));
+            }
+        });
+    }
+
+    // Light from the lower right on the relief, tilted further by the given slopes.
+    float Light(int x, int y, float dx, float dy)
+    {
+        int row = y * width;
+        dx += relief[row + Math.Min(width - 1, x + 1)] - relief[row + Math.Max(0, x - 1)];
+        dy += relief[Math.Min(height - 1, y + 1) * width + x] - relief[Math.Max(0, y - 1) * width + x];
+        return Math.Max(0, (dx * 0.42f + dy * 0.58f + 0.70f) / (float)Math.Sqrt(1 + dx * dx + dy * dy));
+    }
+
+    int Rock(float light, float dither)
+    {
+        return Pack((int)(peak.R * light + dither), (int)(peak.G * light + dither), (int)(peak.B * light + dither));
+    }
+
+    static int Pack(int r, int g, int b)
+    {
+        r = r < 0 ? 0 : r > 255 ? 255 : r;
+        g = g < 0 ? 0 : g > 255 ? 255 : g;
+        b = b < 0 ? 0 : b > 255 ? 255 : b;
+        return unchecked((int)0xFF000000) | r << 16 | g << 8 | b;
+    }
+
+    static double Hash(int x, int y)
+    {
+        unchecked
+        {
+            int n = x * 374761393 + y * 668265263;
+            n = (n ^ (n >> 13)) * 1274126177;
+            return ((n ^ (n >> 16)) & 0x7fffffff) / 2147483647.0;
+        }
+    }
+
+    // Several octaves of smooth noise, 0..1.
+    static double Noise(double x, double y, int octaves)
+    {
+        double sum = 0, weight = 0.5, total = 0;
+        for (int o = 0; o < octaves; o++)
+        {
+            int i = (int)Math.Floor(x), j = (int)Math.Floor(y);
+            double u = x - i, v = y - j;
+            u = u * u * (3 - 2 * u);
+            v = v * v * (3 - 2 * v);
+            sum += weight * ((Hash(i, j) * (1 - u) + Hash(i + 1, j) * u) * (1 - v) + (Hash(i, j + 1) * (1 - u) + Hash(i + 1, j + 1) * u) * v);
+            total += weight;
+            weight *= 0.5;
+            x = x * 2.03 + 17;
+            y = y * 2.03 + 5;
+        }
+        return sum / total;
+    }
+
+    // Chooses the next lines and where they go; Step builds them one by one while the wall is bare.
+    void NewPage()
+    {
+        lines.Clear();
+        phase = 0;
+        heal = 1;
+        wait = 22;
+        int row = Math.Max(1, (int)(letter * pitch));
+        int fit = Math.Max(1, (int)(height * 0.84f / row));
+        int count = Math.Max(Math.Min(2, fit), (int)Math.Round(fit * Math.Min(1, 0.3 + 0.08 * settings.Density)));
+        while (page.Count < count)
+        {
+            if (pending.Count == 0)
+            {
+                string text = source == null ? RandomText(rnd, characters)
+                    : Write(face, Reports.Fill(source[next++ % source.Length].TrimStart('>'), rnd));
+                if (text.Trim() == "") text = RandomText(rnd, characters); // nothing that can be transcribed
+                foreach (string part in Fonts.Wrap(face, text, letter, settings.Bold, settings.Italic, width * 88 / 100)) pending.Enqueue(part);
+            }
+            page.Enqueue(pending.Dequeue());
+        }
+        // Never in the same place, so that no area stays lit for hours.
+        int free = height - count * row;
+        pageY = free / 2 + (int)((rnd.NextDouble() - 0.5) * Math.Max(0, free - height * 0.16));
+        pageShift = (int)((rnd.NextDouble() - 0.5) * width * 0.06);
+    }
+
+    void AddLine(string text)
+    {
+        int[] ends = Fonts.LetterEnds(face, text, letter, settings.Bold, settings.Italic);
+        int length = ends[ends.Length - 1], row = Math.Max(1, (int)(letter * pitch));
+        var line = new Line { Margin = letter * 6 / 5, Height = letter * 16 / 5 };
+        line.Width = length + 2 * line.Margin;
+        int slack = Math.Max(0, (width - length) / 2 - letter / 3);
+        line.X = (width - length) / 2 + Math.Max(-slack, Math.Min(slack, pageShift)) - line.Margin;
+        line.Y = pageY + lines.Count * row + row / 2 - line.Height / 2;
+        line.Front = line.Margin - letter * 0.3f;
+        line.Cut = new int[line.Width];
+        line.Lit = new int[line.Width];
+        line.Spread = new int[line.Width];
+        if (settings.ColorMode == 2) line.Tint = Rainbow(ends, line);
+
+        int w = line.Width, h = line.Height;
+        int[] core = Fonts.Raster(face, text, letter, settings.Bold, settings.Italic, w, h, line.Margin);
+        int[] cut = (int[])core.Clone(), hollow = (int[])core.Clone(), near = (int[])core.Clone(), middle = (int[])core.Clone(), far = (int[])core.Clone();
+        Parallel.Invoke(
+            () => Fonts.BlurAll(cut, w, h, Math.Max(1, letter / 60)),
+            () => Fonts.BlurAll(hollow, w, h, Math.Max(1, letter / 25)),
+            () => Fonts.BlurAll(near, w, h, Math.Max(1, letter / 25)),
+            () => Fonts.BlurAll(middle, w, h, Math.Max(1, letter / 6)),
+            () => Fonts.BlurAll(far, w, h, Math.Max(1, letter * 6 / 10)));
+
+        line.Core = new byte[w * h];
+        line.Near = new byte[w * h];
+        line.Halo = new byte[w * h];
+        line.Carved = new int[w * h];
+        Parallel.For(0, h, y =>
+        {
+            int sy = line.Y + y;
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x, sx = line.X + x;
+                line.Core[i] = (byte)core[i];
+                line.Near[i] = (byte)near[i];
+                // The light fades before the edge of the line's rectangle.
+                float border = Math.Min(1, Math.Min(Math.Min(x, w - 1 - x), Math.Min(y, h - 1 - y)) / (letter * 0.7f));
+                line.Halo[i] = (byte)Math.Min(255, (near[i] * 0.5f + middle[i] * 1.5f + far[i] * 1.6f) * 0.63f * border * border * (3 - 2 * border));
+                if (sx < 0 || sy < 0 || sx >= width || sy >= height) continue;
+                int p = sy * width + sx;
+                line.Carved[i] = wall[p];
+                if (hollow[i] == 0 && cut[i] == 0) continue;
+                float dx = (cut[y * w + Math.Min(w - 1, x + 1)] - cut[y * w + Math.Max(0, x - 1)]) * (-7 / 255f);
+                float dy = (cut[Math.Min(h - 1, y + 1) * w + x] - cut[Math.Max(0, y - 1) * w + x]) * (-7 / 255f);
+                line.Carved[i] = Rock(shade[p] * Light(sx, sy, dx, dy) * (1 - 0.62f * cut[i] / 255) * (1 - 0.18f * hollow[i] / 255), (float)Hash(sx + 5000, sy));
+            }
+        });
+        lines.Add(line);
+    }
+
+    // One color per letter, melting into the next.
+    Color[] Rainbow(int[] ends, Line line)
+    {
+        var colors = new Color[line.Width];
+        int at = 0;
+        Color previous = FromHue(rnd.Next(24) * 15);
+        for (int i = 0; i < ends.Length; i++)
+        {
+            Color own = FromHue(rnd.Next(24) * 15);
+            int start = at, end = i == ends.Length - 1 ? line.Width : ends[i] + line.Margin;
+            for (; at < end; at++) colors[at] = Blend(previous, own, Math.Min(1, (at - start) / (letter * 0.2f)));
+            previous = own;
+        }
+        return colors;
+    }
+
+    // How each column looks now: untouched, glowing where it has just been cut, cooling down or cold.
+    void Advance(Line line)
+    {
+        float hot = letter * 2, cooling = letter * 2.2f, gone = hot + cooling * 5.5f, reach = letter * 1.3f;
+        float pulse = 0.94f + 0.06f * (float)Math.Sin(tick * 0.3);
+        line.Front += speed;
+        line.From = Math.Max(0, (int)(line.Front - speed - gone - reach) - 2);
+        line.To = Math.Max(0, Math.Min(line.Width, (int)(line.Front + reach) + 2));
+        for (int x = line.From; x < line.Width; x++)
+        {
+            float age = line.Front - x;
+            float t = Math.Max(0, Math.Min(1, age / (letter * 0.3f)));
+            t = t * t * (3 - 2 * t);
+            line.Cut[x] = (int)(t * 256);
+            line.Lit[x] = age <= 0 || age >= gone ? 0 : (int)(256 * t * pulse * (age < hot ? 1 : Math.Exp((hot - age) / cooling)));
+        }
+        Array.Copy(line.Lit, line.Spread, line.Width);
+        var buffer = new int[line.Width];
+        for (int pass = 0; pass < 2; pass++) Fonts.Blur(line.Spread, 0, 1, line.Width, Math.Max(1, letter / 2), buffer);
+        if (line.From >= line.Width) line.Active = false;
+    }
+
+    void DrawLines()
+    {
+        Color tint = settings.ColorMode == 1 ? FromHue(tick / CycleTicks * CycleStep % 360) : settings.Color;
+        int depth = (int)(heal * heal * (3 - 2 * heal) * 256);
+        Parallel.For(0, height, y =>
+        {
+            int low = width, high = 0;
+            foreach (var line in lines)
+                if (line.Active && y >= line.Y && y < line.Y + line.Height)
+                {
+                    low = Math.Min(low, Math.Max(0, line.X + line.From));
+                    high = Math.Max(high, Math.Min(width, line.X + line.To));
+                }
+            if (low >= high) return;
+            int row = y * width;
+            Array.Copy(wall, row + low, pixels, row + low, high - low);
+            foreach (var line in lines) // also the cold ones that share this row
+                if (y >= line.Y && y < line.Y + line.Height) DrawRow(line, row, (y - line.Y) * line.Width, low, high, tint, depth);
+        });
+    }
+
+    void DrawRow(Line line, int row, int source, int low, int high, Color tint, int depth)
+    {
+        int to = Math.Min(line.Width, high - line.X);
+        for (int i = Math.Max(0, low - line.X); i < to; i++)
+        {
+            int cut = line.Cut[i] * depth >> 8, spread = line.Spread[i];
+            if (cut == 0 && spread == 0) continue;
+            int p = row + line.X + i, at = source + i;
+            int halo = line.Halo[at] * spread >> 8, carved = line.Carved[at], bare = wall[p];
+            if (halo == 0 && carved == bare) continue;
+            int old = pixels[p], r = old >> 16 & 255, g = old >> 8 & 255, b = old & 255;
+            if (cut > 0 && carved != bare)
+            {
+                r += ((carved >> 16 & 255) - (bare >> 16 & 255)) * cut >> 8;
+                g += ((carved >> 8 & 255) - (bare >> 8 & 255)) * cut >> 8;
+                b += ((carved & 255) - (bare & 255)) * cut >> 8;
+            }
+            if (halo > 0)
+            {
+                Color t = line.Tint == null ? tint : line.Tint[i];
+                int near = line.Near[at], light = (halo * gain[p] >> 6) + (near * spread >> 9); // over the stone, and at the edge of the letters
+                int core = line.Core[at] * line.Lit[i] >> 8;
+                int white = core * Math.Min(255, near * 19 / 10) * 184 >> 16; // white-hot inside
+                r += (t.R * (light + core) + (255 - t.R) * white) >> 8;
+                g += (t.G * (light + core) + (255 - t.G) * white) >> 8;
+                b += (t.B * (light + core) + (255 - t.B) * white) >> 8;
+            }
+            pixels[p] = Pack(r, g, b);
+        }
+    }
+
+    // Chips where the stone is being cut and motes of light rising from the hot letters.
+    void Shed(Line line)
+    {
+        float unit = letter / 76f;
+        for (int n = 0; n < 110 && motes.Count < 900; n++)
+        {
+            bool dust = n < 30;
+            int x = (int)(line.Front - rnd.NextDouble() * letter * (dust ? 0.35 : 5)), y = rnd.Next(line.Height);
+            if (x < 0 || x >= line.Width || line.Core[y * line.Width + x] < 100 || (!dust && line.Lit[x] < rnd.Next(500))) continue;
+            Color t = line.Tint != null ? line.Tint[x] : settings.ColorMode == 1 ? FromHue(tick / CycleTicks * CycleStep % 360) : settings.Color;
+            int life = dust ? 22 + rnd.Next(26) : 40 + rnd.Next(70);
+            motes.Add(new Mote
+            {
+                X = line.X + x, Y = line.Y + y, Dust = dust, Life = life, Max = dust ? 48 : 110,
+                Tint = dust ? Blend(Color.Black, peak, 0.75f) : Blend(t, Color.White, 0.35f),
+                Vx = (float)(rnd.NextDouble() - (dust ? 0.35 : 0.5)) * (dust ? 1.6f : 0.4f) * unit,
+                Vy = -(float)(rnd.NextDouble() * 0.95 + (dust ? 0 : 0.35)) * unit,
+                Size = Math.Max(0.6f, (0.7f + 1.2f * (float)rnd.NextDouble()) * unit)
+            });
+        }
+    }
+
+    void EraseMotes()
+    {
+        for (int i = underMotes.Count - 1; i >= 0; i--) pixels[underMotes[i].Key] = underMotes[i].Value;
+        underMotes.Clear();
+    }
+
+    void DrawMotes()
+    {
+        float unit = letter / 76f;
+        for (int i = motes.Count - 1; i >= 0; i--)
+        {
+            var m = motes[i];
+            if (--m.Life <= 0) { motes.RemoveAt(i); continue; }
+            m.X += m.Vx + (m.Dust ? 0 : 0.25f * unit * (float)Math.Sin(m.Life * 0.13 + m.Size * 40));
+            m.Y += m.Vy;
+            if (m.Dust) m.Vy += 0.1f * unit;
+            float strength = Math.Min(1, m.Life / (m.Max * 0.5f));
+            int reach = (int)(m.Size * (m.Dust ? 1.5f : 3)) + 1;
+            for (int y = Math.Max(0, (int)m.Y - reach); y <= Math.Min(height - 1, (int)m.Y + reach); y++)
+                for (int x = Math.Max(0, (int)m.X - reach); x <= Math.Min(width - 1, (int)m.X + reach); x++)
+                {
+                    float d = ((x - m.X) * (x - m.X) + (y - m.Y) * (y - m.Y)) / (m.Size * m.Size);
+                    float a = strength * (float)(Math.Exp(-d) + (m.Dust ? 0 : 0.22 * Math.Exp(-d / 5)));
+                    int k = (int)(a * 256), at = y * width + x, old = pixels[at];
+                    if (k < 4) continue;
+                    underMotes.Add(new KeyValuePair<int, int>(at, old));
+                    pixels[at] = Pack((old >> 16 & 255) + (m.Tint.R * k >> 8), (old >> 8 & 255) + (m.Tint.G * k >> 8), (old & 255) + (m.Tint.B * k >> 8));
+                }
+        }
+    }
+
+    public override void Step()
+    {
+        tick++;
+        EraseMotes();
+        if (phase == 0)
+        {
+            if (page.Count > 0) AddLine(page.Dequeue());
+            else if (--wait <= 0) phase = 1;
+        }
+        else if (phase == 1)
+        {
+            bool finished = true;
+            foreach (var line in lines)
+            {
+                if (!line.Started) // each line waits for the end of the previous one
+                {
+                    line.Started = line.Active = true;
+                    finished = false;
+                    Advance(line);
+                    break;
+                }
+                if (line.Active) Advance(line);
+                if (line.Active) finished = false;
+                if (line.Front < line.Width - line.Margin + letter / 2)
+                {
+                    Shed(line);
+                    break;
+                }
+            }
+            DrawLines();
+            if (finished) { phase = 2; wait = 150; }
+        }
+        else if (phase == 2)
+        {
+            if (--wait <= 0) phase = 3;
+        }
+        else
+        {
+            heal = Math.Max(0, heal - 1 / 40f);
+            foreach (var line in lines) { line.Active = true; line.From = 0; line.To = line.Width; }
+            DrawLines();
+            if (heal == 0) NewPage();
+        }
+        DrawMotes();
     }
 }
 
@@ -1796,7 +2310,7 @@ class PreviewPanel : Control
 
 class SettingsForm : Form
 {
-    readonly Panel options = new Panel { Location = new Point(0, 112), Size = new Size(360, 446) };
+    readonly Panel options = new Panel { Location = new Point(0, 136), Size = new Size(360, 446) };
 
     public SettingsForm()
     {
@@ -1805,7 +2319,7 @@ class SettingsForm : Form
         Font = new Font("Segoe UI", 9f);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(820, 608);
+        ClientSize = new Size(820, 632);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -1814,23 +2328,24 @@ class SettingsForm : Form
         var classic = Radio(Language.T("C\u00F3digo cl\u00E1sico", "Classic code"), 10, !s.Advanced && s.Preset == 0);
         var elven = Radio(Language.T("Grabado \u00E9lfico", "Elvish engraving"), 34, !s.Advanced && s.Preset == 1);
         var holo = Radio(Language.T("Holograma", "Hologram"), 58, !s.Advanced && s.Preset == 2);
-        var own = Radio(Language.T("Personalizado", "Custom"), 82, s.Advanced);
+        var stone = Radio(Language.T("Runas de piedra", "Stone runes"), 82, !s.Advanced && s.Preset == 3);
+        var own = Radio(Language.T("Personalizado", "Custom"), 106, s.Advanced);
 
         // Below the list: what the chosen preset looks like and who made its font.
-        var presetNote = new LinkLabel { Location = new Point(34, 114), Size = new Size(326, 36), ForeColor = SystemColors.GrayText };
+        var presetNote = new LinkLabel { Location = new Point(34, 138), Size = new Size(326, 36), ForeColor = SystemColors.GrayText };
         Controls.Add(presetNote);
         var elvenFont = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 32), Width = 206 };
         elvenFont.Items.AddRange(new object[] { Language.T("Letra: Alcarin", "Lettering: Alcarin"), Language.T("Letra: Artano (caligr\u00E1fica)", "Lettering: Artano (calligraphic)") });
         elvenFont.SelectedIndex = s.ElvishFont;
         Controls.Add(elvenFont);
-        var presetGet = SmallButton(Language.T("Descargar", "Download"), 34, 156, 100);
-        var presetAdd = SmallButton(Language.T("A\u00F1adir archivo...", "Add file..."), 140, 156, 120);
+        var presetGet = SmallButton(Language.T("Descargar", "Download"), 34, 180, 100);
+        var presetAdd = SmallButton(Language.T("A\u00F1adir archivo...", "Add file..."), 140, 180, 120);
 
         var speed = Slider(Language.T("Velocidad", "Speed"), 0, 1, 10, s.Speed);
         var density = Slider(Language.T("Densidad", "Density"), 28, 1, 10, s.Density);
         var size = Slider(Language.T("Tama\u00F1o de letra", "Letter size"), 56, 10, 40, s.Size);
         var direction = Choice(Language.T("Direcci\u00F3n", "Direction"), 88, s.Direction, Language.T("Hacia abajo", "Down"), Language.T("Hacia arriba", "Up"), Language.T("Hacia la derecha", "Right"), Language.T("Hacia la izquierda", "Left"));
-        var effect = Choice(Language.T("Estilo", "Style"), 116, s.Effect, Language.T("Lluvia: golpe y estela", "Rain: bright head and trail"), Language.T("Grabado: surge y se desvanece", "Engraving: fades in and out"), Language.T("Fuego: se traza con brasas", "Fire: traced with embers"), Language.T("Holograma: ambiente luminoso", "Hologram: lit backdrop"), Language.T("Holograma: fondo plano", "Hologram: plain background"));
+        var effect = Choice(Language.T("Estilo", "Style"), 116, s.Effect, Language.T("Lluvia: golpe y estela", "Rain: bright head and trail"), Language.T("Grabado: surge y se desvanece", "Engraving: fades in and out"), Language.T("Fuego: se traza con brasas", "Fire: traced with embers"), Language.T("Holograma: ambiente luminoso", "Hologram: lit backdrop"), Language.T("Holograma: fondo plano", "Hologram: plain background"), Language.T("Runas: talladas en piedra", "Runes: carved in stone"));
         var letters = Choice(Language.T("Letras", "Spacing"), 144, s.Joined ? 1 : 0, Language.T("En cuadr\u00EDcula", "On a grid"), Language.T("Unidas, como escritura", "Joined, like handwriting"));
         var mode = Choice(Language.T("Modo de color", "Color mode"), 172, s.ColorMode, Language.T("Un color fijo", "Single color"), Language.T("Cambiante (todo a la vez)", "Cycling (all together)"), Language.T("Arco\u00EDris (cada letra)", "Rainbow (each letter)"));
 
@@ -1843,8 +2358,8 @@ class SettingsForm : Form
         back.Left = 270;
         back.Width = color.Width = 75;
 
-        var style = Choice(Language.T("Fuente", "Font"), 234, s.FontName == "" ? 0 : s.FontName == Settings.Elvish ? 1 : s.FontName == Settings.Calligraphic ? 2 : s.FontName == Settings.Aurebesh ? 3 : 4,
-                           Language.T("Cl\u00E1sica", "Classic"), Language.T("\u00C9lfica (Alcarin)", "Elvish (Alcarin)"), Language.T("\u00C9lfica (Artano)", "Elvish (Artano)"), Language.T("Holograma (Aurebesh)", "Hologram (Aurebesh)"), Language.T("Personalizada", "Custom"));
+        var style = Choice(Language.T("Fuente", "Font"), 234, s.FontName == "" ? 0 : s.FontName == Settings.Elvish ? 1 : s.FontName == Settings.Calligraphic ? 2 : s.FontName == Settings.Aurebesh ? 3 : s.FontName == Settings.Runes ? 4 : 5,
+                           Language.T("Cl\u00E1sica", "Classic"), Language.T("\u00C9lfica (Alcarin)", "Elvish (Alcarin)"), Language.T("\u00C9lfica (Artano)", "Elvish (Artano)"), Language.T("Holograma (Aurebesh)", "Hologram (Aurebesh)"), Language.T("Piedra (runas)", "Stone (runes)"), Language.T("Personalizada", "Custom"));
         var systemLabel = AddLabel(Language.T("Fuente del sistema", "System font"), 264);
         var fonts = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(135, 260), Width = 175, DropDownWidth = 260 };
         foreach (string family in Fonts.Families()) fonts.Items.Add(family);
@@ -1871,7 +2386,7 @@ class SettingsForm : Form
         options.Controls.Add(download);
         options.Controls.Add(addFile);
 
-        var textMode = Choice(Language.T("Texto", "Text"), 328, s.TextMode, Language.T("Aleatorio", "Random"), Language.T("Relato \u00E9lfico", "Elvish tale"), Language.T("Texto propio", "Your own text"), Language.T("Informes del holograma", "Hologram reports"));
+        var textMode = Choice(Language.T("Texto", "Text"), 328, s.TextMode, Language.T("Aleatorio", "Random"), Language.T("Relato \u00E9lfico", "Elvish tale"), Language.T("Texto propio", "Your own text"), Language.T("Informes del holograma", "Hologram reports"), Language.T("Versos de las runas", "Verses of the runes"));
         AddLabel(Language.T("Caracteres", "Characters"), 358);
         var set = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(135, 354), Width = 210 };
         set.Items.AddRange(new object[] { Language.T("Los de la fuente", "From the font"), Language.T("Binario", "Binary"), Language.T("Letras y n\u00FAmeros", "Letters and numbers"), Language.T("Personalizados", "Custom") });
@@ -1908,7 +2423,7 @@ class SettingsForm : Form
         options.Controls.Add(bold);
         options.Controls.Add(italic);
         Controls.Add(options);
-        // The hologram always writes in lines, from top to bottom.
+        // The hologram and the stone always write in lines, from top to bottom.
         EventHandler limits = delegate
         {
             direction.Enabled = effect.SelectedIndex < 3;
@@ -1918,23 +2433,23 @@ class SettingsForm : Form
         direction.SelectedIndexChanged += limits;
         effect.SelectedIndexChanged += limits;
 
-        var monitors = new CheckBox { Text = Language.T("Mostrar en todos los monitores", "Show on all monitors"), Checked = s.AllMonitors, AutoSize = true, Location = new Point(15, 572) };
+        var monitors = new CheckBox { Text = Language.T("Mostrar en todos los monitores", "Show on all monitors"), Checked = s.AllMonitors, AutoSize = true, Location = new Point(15, 596) };
         Controls.Add(monitors);
-        var preview = new PreviewPanel { Location = new Point(365, 15), Size = new Size(440, 538) };
+        var preview = new PreviewPanel { Location = new Point(365, 15), Size = new Size(440, 562) };
         Controls.Add(preview);
-        var full = new Button { Text = Language.T("Ver a pantalla completa", "View full screen"), Location = new Point(365, 568), Size = new Size(170, 27) };
+        var full = new Button { Text = Language.T("Ver a pantalla completa", "View full screen"), Location = new Point(365, 592), Size = new Size(170, 27) };
         Controls.Add(full);
-        var ok = new Button { Text = Language.T("Aceptar", "OK"), Location = new Point(635, 568), Size = new Size(80, 27) };
-        var cancel = new Button { Text = Language.T("Cancelar", "Cancel"), Location = new Point(725, 568), Size = new Size(80, 27), DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = Language.T("Aceptar", "OK"), Location = new Point(635, 592), Size = new Size(80, 27) };
+        var cancel = new Button { Text = Language.T("Cancelar", "Cancel"), Location = new Point(725, 592), Size = new Size(80, 27), DialogResult = DialogResult.Cancel };
 
         // The fonts with an author to credit, in the order of the "Fuente" list.
-        string[] names = { Fonts.Film, Fonts.Elvish, Fonts.Artano, Fonts.Aurebesh };
-        string[] authors = { Fonts.FilmAuthor, Fonts.ElvishAuthor, Fonts.ArtanoAuthor, Fonts.AurebeshAuthor };
-        string[] pages = { Fonts.FilmPage, Fonts.ElvishPage, Fonts.ArtanoPage, Fonts.AurebeshPage };
-        string[] prefixes = { "MatrixCodeNfi", "AlcarinTengwar", "TengwarArtano", "AurebeshAF" };
+        string[] names = { Fonts.Film, Fonts.Elvish, Fonts.Artano, Fonts.Aurebesh, Fonts.Runes };
+        string[] authors = { Fonts.FilmAuthor, Fonts.ElvishAuthor, Fonts.ArtanoAuthor, Fonts.AurebeshAuthor, Fonts.RunesAuthor };
+        string[] pages = { Fonts.FilmPage, Fonts.ElvishPage, Fonts.ArtanoPage, Fonts.AurebeshPage, Fonts.RunesPage };
+        string[] prefixes = { "MatrixCodeNfi", "AlcarinTengwar", "TengwarArtano", "AurebeshAF", "CalligraphyDragonRunes" };
         Func<int, bool> available = font => font == 0 ? Fonts.FilmAvailable : font == 1 ? Fonts.ElvishAvailable
-            : font == 2 ? Fonts.ArtanoAvailable : Fonts.AurebeshAvailable;
-        Func<int> presetFont = () => elven.Checked ? 1 + elvenFont.SelectedIndex : holo.Checked ? 3 : 0;
+            : font == 2 ? Fonts.ArtanoAvailable : font == 3 ? Fonts.AurebeshAvailable : Fonts.RunesAvailable;
+        Func<int> presetFont = () => elven.Checked ? 1 + elvenFont.SelectedIndex : holo.Checked ? 3 : stone.Checked ? 4 : 0;
         // FontSpace refuses downloads from programs, so the film font can only be fetched in the browser.
         Func<int, string> getText = font => font == 0 ? Language.T("Ir a la web", "Visit website") : Language.T("Descargar", "Download");
 
@@ -1944,6 +2459,7 @@ class SettingsForm : Form
             bool here = available(font), preset = !own.Checked;
             Credit(presetNote, elven.Checked ? Language.T("Escritura que traza el fuego, con brasas.", "Writing traced by fire, with embers.")
                     : holo.Checked ? Language.T("L\u00EDneas de informaci\u00F3n proyectadas en el aire.", "Lines of information projected in the air.")
+                    : stone.Checked ? Language.T("Runas que se tallan en la roca, brillando.", "Glowing runes that carve themselves in rock.")
                     : Language.T("Lluvia verde que cae, como en la pel\u00EDcula.", "Green code falling down the screen."),
                    (here ? Language.T("Fuente de ", "Font by ") : Language.T("Falta la fuente de ", "Missing the font by ")) + authors[font] + ".", authors[font]);
             presetNote.Visible = preset;
@@ -1951,7 +2467,7 @@ class SettingsForm : Form
             presetGet.Text = getText(font);
 
             int pick = style.SelectedIndex;
-            bool system = pick == 4;
+            bool system = pick == 5;
             systemLabel.Visible = fonts.Visible = browse.Visible = system;
             hint.Visible = !system;
             here = system || available(pick);
@@ -1968,9 +2484,9 @@ class SettingsForm : Form
             s.TextMode = textMode.SelectedIndex; s.OwnText = ownText;
             s.AllMonitors = monitors.Checked;
             s.Advanced = own.Checked;
-            if (!own.Checked) s.Preset = elven.Checked ? 1 : holo.Checked ? 2 : 0;
+            if (!own.Checked) s.Preset = elven.Checked ? 1 : holo.Checked ? 2 : stone.Checked ? 3 : 0;
             s.FontName = style.SelectedIndex == 0 ? "" : style.SelectedIndex == 1 ? Settings.Elvish
-                : style.SelectedIndex == 2 ? Settings.Calligraphic : style.SelectedIndex == 3 ? Settings.Aurebesh : (string)fonts.SelectedItem;
+                : style.SelectedIndex == 2 ? Settings.Calligraphic : style.SelectedIndex == 3 ? Settings.Aurebesh : style.SelectedIndex == 4 ? Settings.Runes : (string)fonts.SelectedItem;
             s.ElvishFont = elvenFont.SelectedIndex;
             s.Direction = direction.SelectedIndex; s.Effect = effect.SelectedIndex; s.Joined = letters.SelectedIndex == 1;
             s.Bold = bold.Checked; s.Italic = italic.Checked;
@@ -2010,6 +2526,7 @@ class SettingsForm : Form
         classic.CheckedChanged += switched;
         elven.CheckedChanged += switched;
         holo.CheckedChanged += switched;
+        stone.CheckedChanged += switched;
         own.CheckedChanged += switched;
         custom.TextChanged += refresh;
         bold.CheckedChanged += refresh;

@@ -6,4 +6,6 @@ AlcarinTengwar-OFL.txt
 !TengwarArtano.ttf
 # Aurebesh AF is public domain (CC0)
 !AurebeshAF-Canon.otf
+# Calligraphy Dragon Runes is under the SIL Open Font License, see the note in GlyphfallSaver.cs
+!CalligraphyDragonRunes_Medi.ttf
 /memory/
