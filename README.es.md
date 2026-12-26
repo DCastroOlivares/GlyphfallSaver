@@ -4,11 +4,11 @@
 
 Salvapantallas de escritura animada (lluvia de código, escritura élfica de fuego e informes holográficos) para Windows 10 y 11. Un solo archivo C#, sin dependencias.
 
-![Vista previa](vista-previa.png)
+![Vista previa](images/vista-previa.png)
 
-![Escritura élfica y texto propio](vista-tengwar.png)
+![Escritura élfica y texto propio](images/vista-tengwar.png)
 
-![Holograma](vista-holograma.png)
+![Holograma](images/vista-holograma.png)
 
 ## Compilar
 
@@ -20,7 +20,7 @@ powershell -ExecutionPolicy Bypass -File .\compilar.ps1
 
 ## Instalar
 
-Guarda `GlyphfallSaver.scr` en una carpeta permanente, haz clic derecho sobre él y elige **Instalar**.
+Guarda juntos `GlyphfallSaver.scr` y la carpeta `fonts` en un sitio permanente, haz clic derecho sobre el `.scr` y elige **Instalar**.
 Si mueves o borras el archivo, Windows deja de mostrar el salvapantallas.
 
 ## Opciones
@@ -32,13 +32,15 @@ o solo en el principal. La ventana muestra una vista previa en vivo, y **Ver a p
 
 La ventana aparece en español si Windows está en español, y en inglés con cualquier otro idioma.
 
-La opción de fuente «Clásica» usa **Matrix Code NFI** si está instalada o si su archivo `.otf` está junto a `GlyphfallSaver.scr`;
+Los archivos de fuentes van en la carpeta `fonts`, junto a `GlyphfallSaver.scr`.
+
+La opción de fuente «Clásica» usa **Matrix Code NFI** si está instalada o si su archivo `.otf` está en `fonts`;
 si no, usa MS Gothic.
 
 La opción «Élfica (Tengwar)» usa [Alcarin Tengwar](https://github.com/Tosche/Alcarin-Tengwar), de Toshi Omagari
-(SIL Open Font License 1.1), si está instalada o junto al `.scr`.
+(SIL Open Font License 1.1), si está instalada o en `fonts`.
 
-La opción «Holograma (Aurebesh)» usa Aurebesh AF, incluida en este repositorio. Deja `AurebeshAF-Canon.otf` junto al `.scr`.
+La opción «Holograma (Aurebesh)» usa Aurebesh AF, incluida en este repositorio.
 
 Si falta una de estas fuentes, la ventana de ajustes permite descargar Alcarin Tengwar, Tengwar Artano o Aurebesh AF, abrir la web de Matrix Code NFI
 y añadir el archivo descargado (también en `.zip`).

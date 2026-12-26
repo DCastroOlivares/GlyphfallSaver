@@ -427,7 +427,7 @@ static class Fonts
 
     // TENGWAR ARTANO - REMOVE ON REQUEST. By Shankar Sivarajan, with glyphs from Johan Winge's Tengwar Annatar Italic.
     // Its repository states no license; it is included until a rights holder asks otherwise. To withdraw it:
-    // delete TengwarArtano.ttf, its "!" line in .gitignore, this block, Settings.Calligraphic and the README credit.
+    // delete fonts/TengwarArtano.ttf, its "!" line in .gitignore, this block, Settings.Calligraphic and the README credit.
     public const string Artano = "Tengwar Artano";
     public const string ArtanoAuthor = "Shankar Sivarajan";
     public const string ArtanoPage = "https://github.com/shankarsivarajan/TengwarArtano";
@@ -447,61 +447,68 @@ static class Fonts
         get { return (elvishAvailable ?? (elvishAvailable = Find(Elvish, "AlcarinTengwar"))).Value; }
     }
 
+    // Where the font files are kept, next to the program.
+    static string Folder { get { return Path.Combine(Application.StartupPath, "fonts"); } }
+
     // Forget what was found, after adding a font file.
     public static void Rescan() { filmAvailable = elvishAvailable = artanoAvailable = aurebeshAvailable = null; }
 
     // Only called when the user presses the button.
     public static void Download(string font)
     {
+        Directory.CreateDirectory(Folder);
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         using (var web = new WebClient())
         {
             if (font == Aurebesh)
             {
                 byte[] file = web.DownloadData("https://raw.githubusercontent.com/AurekFonts/AurekFonts.github.io/HEAD/AurebeshAF/AurebeshAF-Canon.otf");
-                File.WriteAllBytes(Path.Combine(Application.StartupPath, "AurebeshAF-Canon.otf"), file);
+                File.WriteAllBytes(Path.Combine(Folder, "AurebeshAF-Canon.otf"), file);
                 return;
             }
             if (font == Artano)
             {
                 byte[] file = web.DownloadData("https://raw.githubusercontent.com/shankarsivarajan/TengwarArtano/HEAD/TengwarArtano.ttf");
-                File.WriteAllBytes(Path.Combine(Application.StartupPath, "TengwarArtano.ttf"), file);
+                File.WriteAllBytes(Path.Combine(Folder, "TengwarArtano.ttf"), file);
                 return;
             }
             const string root = "https://raw.githubusercontent.com/Tosche/Alcarin-Tengwar/HEAD/";
             byte[] license = web.DownloadData(root + "OFL.txt");
             byte[] regular = web.DownloadData(root + "Fonts%20Static/AlcarinTengwar-Regular.ttf");
-            File.WriteAllBytes(Path.Combine(Application.StartupPath, "AlcarinTengwar-OFL.txt"), license);
-            File.WriteAllBytes(Path.Combine(Application.StartupPath, "AlcarinTengwar-Regular.ttf"), regular);
+            File.WriteAllBytes(Path.Combine(Folder, "AlcarinTengwar-OFL.txt"), license);
+            File.WriteAllBytes(Path.Combine(Folder, "AlcarinTengwar-Regular.ttf"), regular);
         }
     }
 
-    // Copies a font the user downloaded (.ttf, .otf, or the .zip containing it) next to the program.
+    // Copies a font the user downloaded (.ttf, .otf, or the .zip containing it) to the "fonts" folder.
     public static bool AddFile(string source, string filePrefix)
     {
         Func<string, bool> wanted = name =>
             (name.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".otf", StringComparison.OrdinalIgnoreCase)) &&
             name.Replace(" ", "").Replace("-", "").StartsWith(filePrefix, StringComparison.OrdinalIgnoreCase);
+        Directory.CreateDirectory(Folder);
         if (!source.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
         {
             if (!wanted(Path.GetFileName(source))) return false;
-            File.Copy(source, Path.Combine(Application.StartupPath, Path.GetFileName(source)), true);
+            File.Copy(source, Path.Combine(Folder, Path.GetFileName(source)), true);
             return true;
         }
         using (var zip = ZipFile.OpenRead(source))
             foreach (var entry in zip.Entries)
                 if (wanted(entry.Name))
                 {
-                    entry.ExtractToFile(Path.Combine(Application.StartupPath, entry.Name), true);
+                    entry.ExtractToFile(Path.Combine(Folder, entry.Name), true);
                     return true;
                 }
         return false;
     }
 
-    // Installed in Windows, or a font file placed next to the program.
+    // Installed in Windows, or a font file in the "fonts" folder or next to the program.
     static bool Find(string family, string filePrefix)
     {
-        foreach (string file in Directory.GetFiles(Application.StartupPath))
+        var files = new List<string>(Directory.GetFiles(Application.StartupPath));
+        if (Directory.Exists(Folder)) files.AddRange(Directory.GetFiles(Folder));
+        foreach (string file in files)
         {
             string extension = Path.GetExtension(file).ToLowerInvariant();
             if ((extension == ".otf" || extension == ".ttf") &&

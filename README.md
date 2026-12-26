@@ -4,11 +4,11 @@
 
 Animated writing screensaver (falling code, Elvish script traced by fire and holographic reports) for Windows 10 and 11. A single C# file, no dependencies.
 
-![Preview](vista-previa.png)
+![Preview](images/vista-previa.png)
 
-![Elvish script and custom text](vista-tengwar.png)
+![Elvish script and custom text](images/vista-tengwar.png)
 
-![Hologram](vista-holograma.png)
+![Hologram](images/vista-holograma.png)
 
 ## Build
 
@@ -20,7 +20,7 @@ powershell -ExecutionPolicy Bypass -File .\compilar.ps1
 
 ## Install
 
-Keep `GlyphfallSaver.scr` in a permanent folder, right-click it and choose **Install**.
+Keep `GlyphfallSaver.scr` and the `fonts` folder together in a permanent place, right-click it and choose **Install**.
 If you move or delete the file, Windows stops showing the screensaver.
 
 ## Options
@@ -42,10 +42,12 @@ The window appears in Spanish if Windows is in Spanish, and in English for any o
 
 ## Fonts
 
-- **Classic** uses Matrix Code NFI if it is installed or its `.otf` file is next to `GlyphfallSaver.scr`; otherwise it uses MS Gothic.
-- **Elvish (Alcarin)** uses Alcarin Tengwar if it is installed or next to the `.scr`.
-- **Elvish (Artano)** uses Tengwar Artano, which is included in this repository. Keep it next to the `.scr`.
-- **Hologram (Aurebesh)** uses Aurebesh AF, also included. Keep `AurebeshAF-Canon.otf` next to the `.scr`.
+Font files go in the `fonts` folder, next to `GlyphfallSaver.scr`.
+
+- **Classic** uses Matrix Code NFI if it is installed or its `.otf` file is in `fonts`; otherwise it uses MS Gothic.
+- **Elvish (Alcarin)** uses Alcarin Tengwar if it is installed or in `fonts`.
+- **Elvish (Artano)** uses Tengwar Artano, which is included in this repository.
+- **Hologram (Aurebesh)** uses Aurebesh AF, also included.
 
 If a font is missing, the settings window lets you download Alcarin Tengwar, Tengwar Artano or Aurebesh AF, open the Matrix Code NFI website,
 and add a file you have downloaded (`.zip` works too). If a font has no katakana, choose "Letters and numbers".
