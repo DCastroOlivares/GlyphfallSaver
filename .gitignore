@@ -4,3 +4,5 @@
 AlcarinTengwar-OFL.txt
 # Tengwar Artano is included, see the note in GlyphfallSaver.cs
 !TengwarArtano.ttf
+# Aurebesh AF is public domain (CC0)
+!AurebeshAF-Canon.otf

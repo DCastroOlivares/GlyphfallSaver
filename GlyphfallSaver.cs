@@ -7,6 +7,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -19,18 +20,19 @@ public class Settings
     public Color Color = Color.FromArgb(0, 230, 70);
     public Color Background = Color.Black;
     public bool Advanced = false; // simple mode uses one of the presets and keeps the advanced values
-    public int Preset = 0;        // 0 classic code, 1 elvish engraving
+    public int Preset = 0;        // 0 classic code, 1 elvish engraving, 2 hologram
     public int Direction = 0; // 0 down, 1 up, 2 right, 3 left
-    public int Effect = 0;    // 0 rain, 1 soft "engraving", 2 traced by fire
+    public int Effect = 0;    // 0 rain, 1 soft "engraving", 2 traced by fire, 3 hologram with a lit backdrop, 4 hologram on a plain one
     public int ElvishFont = 0; // font of the elvish preset: 0 Alcarin, 1 Artano
     public bool Joined = false; // false: square grid; true: letters packed along the writing direction
     public bool Bold = false, Italic = false;
     public const string Elvish = "@tengwar"; // FontName value for the Tengwar preset
     public const string Calligraphic = "@artano";
+    public const string Aurebesh = "@aurebesh";
     public static bool IsElvish(string name) { return name == Elvish || name == Calligraphic; }
     public int ColorMode = 0; // 0 fixed, 1 everything cycles together, 2 rainbow (one color per letter)
     public int CharSet = 0;   // 0 katakana, 1 binary, 2 latin, 3 custom
-    public int TextMode = 0;     // 0 random letters, 1 the built-in tale, 2 the user's own text
+    public int TextMode = 0;     // 0 random letters, 1 the built-in tale, 2 the user's own text, 3 the built-in reports
     public string OwnText = "";
     public string CustomChars = "";
     public bool AllMonitors = true;
@@ -47,12 +49,12 @@ public class Settings
             s.Density = Read(k, "Density", s.Density, 1, 10);
             s.Size = Read(k, "Size", s.Size, 10, 40);
             s.Advanced = Read(k, "Advanced", 0, 0, 1) == 1;
-            s.Preset = Read(k, "Preset", s.Preset, 0, 1);
+            s.Preset = Read(k, "Preset", s.Preset, 0, 2);
             s.Direction = Read(k, "Direction", s.Direction, 0, 3);
             s.Bold = Read(k, "Bold", 0, 0, 1) == 1;
             s.Italic = Read(k, "Italic", 0, 0, 1) == 1;
             s.Joined = Read(k, "Joined", 0, 0, 1) == 1;
-            s.Effect = Read(k, "Effect", s.Effect, 0, 2);
+            s.Effect = Read(k, "Effect", s.Effect, 0, 4);
             s.ElvishFont = Read(k, "ElvishFont", 0, 0, 1);
             s.ColorMode = Read(k, "ColorMode", s.ColorMode, 0, 2);
             s.CharSet = Read(k, "CharSet", s.CharSet, 0, 3);
@@ -62,7 +64,7 @@ public class Settings
             s.FontName = k.GetValue("FontName") as string ?? "";
             object back = k.GetValue("Background");
             if (back is int) s.Background = Color.FromArgb(255, Color.FromArgb((int)back));
-            s.TextMode = Read(k, "TextMode", 0, 0, 2);
+            s.TextMode = Read(k, "TextMode", 0, 0, 3);
             s.OwnText = k.GetValue("OwnText") as string ?? "";
             s.CustomChars = k.GetValue("CustomChars") as string ?? "";
         }
@@ -78,9 +80,19 @@ public class Settings
     // The text to write, or null for random letters.
     public string SourceText()
     {
-        string text = TextMode == 1 ? Tengwar.Tale : TextMode == 2 ? OwnText : "";
+        string text = TextMode == 1 ? Tengwar.Tale : TextMode == 2 ? OwnText : TextMode == 3 ? Reports.Fill(Reports.Text.Replace(">", ""), new Random(4)) : "";
         text = string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
         return text == "" ? null : text;
+    }
+
+    // The family to draw with, or the default one when the chosen font is missing.
+    public string Face()
+    {
+        if (FontName == Calligraphic && Fonts.ArtanoAvailable) return Fonts.Artano;
+        if (IsElvish(FontName)) return Fonts.ElvishAvailable ? Fonts.Elvish : DefaultFont;
+        if (FontName == Aurebesh) return Fonts.AurebeshAvailable ? Fonts.Aurebesh : DefaultFont;
+        if (FontName != "") return Fonts.Resolve(FontName);
+        return Fonts.FilmAvailable ? Fonts.Film : DefaultFont;
     }
 
     // The glyphs to rain, without spaces; falls back to katakana if the custom set is empty.
@@ -92,15 +104,15 @@ public class Settings
             return "abcdefghijklmnopqrstuvwxyz{|}!\"#$%&'()*+,-./:;<=>?[\\]^0123456789Z";
         if (CharSet == 0 && ((FontName == Elvish && Fonts.ElvishAvailable) || (FontName == Calligraphic && Fonts.ArtanoAvailable)))
         {
-            var tengwar = new System.Text.StringBuilder(); // ConScript Unicode Registry code points
+            var tengwar = new StringBuilder(); // ConScript Unicode Registry code points
             for (char c = '\uE000'; c <= '\uE02B'; c++) tengwar.Append(c);
             for (char c = '\uE060'; c <= '\uE069'; c++) tengwar.Append(c);
             return tengwar.ToString();
         }
-        if (CharSet == 2) return "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        if (CharSet == 2 || (CharSet == 0 && FontName == Aurebesh && Fonts.AurebeshAvailable)) return "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         if (CharSet == 3)
         {
-            var custom = new System.Text.StringBuilder();
+            var custom = new StringBuilder();
             foreach (char c in CustomChars)
                 if (!char.IsWhiteSpace(c) && !char.IsControl(c) && !char.IsSurrogate(c) && custom.Length < 100)
                     custom.Append(c);
@@ -129,6 +141,16 @@ public class Settings
             p.Speed = 3;
             p.Density = 6;
             p.Size = 30;
+        }
+        else if (Preset == 2)
+        {
+            p.FontName = Aurebesh;
+            p.Effect = 3;
+            p.TextMode = 3;
+            p.Color = Color.FromArgb(90, 190, 255);
+            p.Background = Color.FromArgb(2, 6, 14);
+            p.Density = 6;
+            p.Size = 32;
         }
         return p;
     }
@@ -168,6 +190,48 @@ static class Language
     {
         return System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es" ? spanish : english;
     }
+}
+
+// Original texts written for this project: imaginary status reports, in the user's language.
+// ">" marks a heading and "#" stands for a random digit.
+static class Reports
+{
+    public static string Text { get { return Language.T(Spanish, English); } }
+
+    public static string Fill(string text, Random random)
+    {
+        var filled = new StringBuilder(text);
+        for (int i = 0; i < filled.Length; i++) if (filled[i] == '#') filled[i] = (char)('0' + random.Next(10));
+        return filled.ToString();
+    }
+
+    const string Spanish =
+        ">Informe de navegaci\u00F3n ####\n" +
+        "Rumbo ###.# velocidad estable\nPosici\u00F3n fijada con tres balizas\nSin obst\u00E1culos en la ruta prevista\n" +
+        "Llegada estimada en ##:##:##\nCorrecci\u00F3n de deriva: #.## grados\nPiloto autom\u00E1tico activado\n" +
+        ">Estado de la nave\n" +
+        "Casco \u00EDntegro al ## por ciento\nMotor principal en marcha\nMotor auxiliar en espera\n" +
+        "Reserva de energ\u00EDa: ## por ciento\nTemperatura del n\u00FAcleo: ### grados\nPresi\u00F3n normal en cubierta #\n" +
+        ">Comunicaciones\n" +
+        "Se\u00F1al d\u00E9bil en el sector ##\nEnlace con la baliza perdido\nReintentando contacto...\n" +
+        "Canal ## abierto\nMensaje recibido sin remitente\nDescifrando: ## por ciento\n" +
+        ">Registro de a bordo ###\n" +
+        "Tripulaci\u00F3n: ## a bordo\nCarga asegurada en bodega #\nCambio de guardia completado\n" +
+        "Agua y aire para ## d\u00EDas\nTodo en calma esta noche\nFin de la transmisi\u00F3n";
+
+    const string English =
+        ">Navigation report ####\n" +
+        "Heading ###.# speed steady\nPosition fixed on three beacons\nNo obstacles on the planned route\n" +
+        "Estimated arrival in ##:##:##\nDrift correction: #.## degrees\nAutopilot engaged\n" +
+        ">Vessel status\n" +
+        "Hull intact at ## percent\nMain engine running\nAuxiliary engine on standby\n" +
+        "Power reserve: ## percent\nCore temperature: ### degrees\nNormal pressure on deck #\n" +
+        ">Communications\n" +
+        "Weak signal in sector ##\nBeacon link lost\nRetrying contact...\n" +
+        "Channel ## open\nMessage received, sender unknown\nDecoding: ## percent\n" +
+        ">Ship's log ###\n" +
+        "Crew: ## on board\nCargo secured in hold #\nWatch change completed\n" +
+        "Water and air for ## days\nAll quiet tonight\nEnd of transmission";
 }
 
 // Approximate letter-by-letter transcription of Spanish or English text into Tengwar (ConScript Unicode code points).
@@ -221,14 +285,14 @@ static class Tengwar
     static string Write(string word)
     {
         // Split accents from vowels but keep the n with tilde.
-        string plain = word.ToLowerInvariant().Replace('\u00F1', '\u0001').Normalize(System.Text.NormalizationForm.FormD);
-        var letters = new System.Text.StringBuilder();
+        string plain = word.ToLowerInvariant().Replace('\u00F1', '\u0001').Normalize(NormalizationForm.FormD);
+        var letters = new StringBuilder();
         foreach (char c in plain)
             if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
                 letters.Append(c);
         plain = letters.ToString();
 
-        var output = new System.Text.StringBuilder();
+        var output = new StringBuilder();
         bool free = false; // the last letter can still take a vowel
         for (int i = 0; i < plain.Length; i++)
         {
@@ -271,7 +335,7 @@ static class Tengwar
         var result = new List<string>();
         for (int i = 0; i < count; i++)
         {
-            var word = new System.Text.StringBuilder();
+            var word = new StringBuilder();
             for (int n = 2 + random.Next(5); n > 0; n--)
             {
                 word.Append((char)(0xE000 + random.Next(36)));
@@ -321,6 +385,7 @@ static class Fonts
     [DllImport("gdi32.dll")] static extern bool EndPath(IntPtr hdc);
     [DllImport("gdi32.dll")] static extern bool FillPath(IntPtr hdc);
     [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern bool TextOut(IntPtr hdc, int x, int y, string text, int count);
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern bool GetTextExtentExPoint(IntPtr hdc, string text, int count, int max, IntPtr fit, [Out] int[] ends, out SIZE size);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int DrawText(IntPtr hdc, string text, int count, ref RECT box, uint format);
 
     // Every installed TrueType and OpenType family.
@@ -348,7 +413,17 @@ static class Fonts
     public const string ElvishAuthor = "Toshi Omagari";
     public const string ElvishPage = "https://github.com/Tosche/Alcarin-Tengwar";
 
-    static bool? filmAvailable, elvishAvailable, artanoAvailable;
+    // By AurekFonts, dedicated to the public domain (CC0). Included with this project.
+    public const string Aurebesh = "Aurebesh AF";
+    public const string AurebeshAuthor = "AurekFonts";
+    public const string AurebeshPage = "https://aurekfonts.github.io/?font=AurebeshAF";
+
+    static bool? filmAvailable, elvishAvailable, artanoAvailable, aurebeshAvailable;
+
+    public static bool AurebeshAvailable
+    {
+        get { return (aurebeshAvailable ?? (aurebeshAvailable = Find(Aurebesh, "AurebeshAF"))).Value; }
+    }
 
     // TENGWAR ARTANO - REMOVE ON REQUEST. By Shankar Sivarajan, with glyphs from Johan Winge's Tengwar Annatar Italic.
     // Its repository states no license; it is included until a rights holder asks otherwise. To withdraw it:
@@ -373,15 +448,21 @@ static class Fonts
     }
 
     // Forget what was found, after adding a font file.
-    public static void Rescan() { filmAvailable = elvishAvailable = artanoAvailable = null; }
+    public static void Rescan() { filmAvailable = elvishAvailable = artanoAvailable = aurebeshAvailable = null; }
 
     // Only called when the user presses the button.
-    public static void DownloadElvish(bool artano)
+    public static void Download(string font)
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         using (var web = new WebClient())
         {
-            if (artano)
+            if (font == Aurebesh)
+            {
+                byte[] file = web.DownloadData("https://raw.githubusercontent.com/AurekFonts/AurekFonts.github.io/HEAD/AurebeshAF/AurebeshAF-Canon.otf");
+                File.WriteAllBytes(Path.Combine(Application.StartupPath, "AurebeshAF-Canon.otf"), file);
+                return;
+            }
+            if (font == Artano)
             {
                 byte[] file = web.DownloadData("https://raw.githubusercontent.com/shankarsivarajan/TengwarArtano/HEAD/TengwarArtano.ttf");
                 File.WriteAllBytes(Path.Combine(Application.StartupPath, "TengwarArtano.ttf"), file);
@@ -389,9 +470,9 @@ static class Fonts
             }
             const string root = "https://raw.githubusercontent.com/Tosche/Alcarin-Tengwar/HEAD/";
             byte[] license = web.DownloadData(root + "OFL.txt");
-            byte[] font = web.DownloadData(root + "Fonts%20Static/AlcarinTengwar-Regular.ttf");
+            byte[] regular = web.DownloadData(root + "Fonts%20Static/AlcarinTengwar-Regular.ttf");
             File.WriteAllBytes(Path.Combine(Application.StartupPath, "AlcarinTengwar-OFL.txt"), license);
-            File.WriteAllBytes(Path.Combine(Application.StartupPath, "AlcarinTengwar-Regular.ttf"), font);
+            File.WriteAllBytes(Path.Combine(Application.StartupPath, "AlcarinTengwar-Regular.ttf"), regular);
         }
     }
 
@@ -458,14 +539,14 @@ static class Fonts
         for (int t = 0; t < u16(4); t++)
         {
             int entry = 12 + t * 16;
-            if (System.Text.Encoding.ASCII.GetString(d, entry, 4) != "name") continue;
+            if (Encoding.ASCII.GetString(d, entry, 4) != "name") continue;
             int table = u32(entry + 8), strings = table + u16(table + 4);
             string found = null;
             for (int i = 0; i < u16(table + 2); i++)
             {
                 int r = table + 6 + i * 12;
                 if (u16(r) != 3 || u16(r + 6) != 1) continue; // Windows platform, family name
-                string name = System.Text.Encoding.BigEndianUnicode.GetString(d, strings + u16(r + 10), u16(r + 8));
+                string name = Encoding.BigEndianUnicode.GetString(d, strings + u16(r + 10), u16(r + 8));
                 if (found == null || u16(r + 4) == 0x409) found = name; // prefer English
             }
             return found;
@@ -595,6 +676,69 @@ static class Fonts
         return result;
     }
 
+    // Where each letter ends when the text is written in one line.
+    public static int[] LetterEnds(string face, string text, int size, bool bold, bool italic)
+    {
+        var ends = new int[text.Length];
+        var spec = new LOGFONT { Height = -size, Weight = bold ? 700 : 400, Italic = (byte)(italic ? 1 : 0), CharacterSet = 1, Quality = 4, Face = face };
+        IntPtr font = CreateFontIndirect(ref spec);
+        using (var bmp = new Bitmap(1, 1))
+        using (var g = Graphics.FromImage(bmp))
+        {
+            IntPtr hdc = g.GetHdc(), old = SelectObject(hdc, font);
+            SIZE total;
+            GetTextExtentExPoint(hdc, text, text.Length, 0, IntPtr.Zero, ends, out total);
+            SelectObject(hdc, old);
+            g.ReleaseHdc(hdc);
+        }
+        DeleteObject(font);
+        return ends;
+    }
+
+    // A whole line of text: its coverage and, apart, the light it casts around. "margin" is the room left on every side.
+    public static void BuildLine(string face, string text, int size, bool bold, bool italic, int width, int height, int margin,
+                                 out byte[] core, out byte[] glow)
+    {
+        core = new byte[width * height];
+        glow = new byte[width * height];
+        var raw = new int[width * height];
+        var spec = new LOGFONT { Height = -size, Weight = bold ? 700 : 400, Italic = (byte)(italic ? 1 : 0), CharacterSet = 1, Quality = 4, Face = face };
+        IntPtr font = CreateFontIndirect(ref spec);
+        using (var bmp = new Bitmap(width, height, PixelFormat.Format32bppRgb))
+        {
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Black);
+                IntPtr hdc = g.GetHdc(), old = SelectObject(hdc, font);
+                SetTextColor(hdc, 0x00FFFFFF);
+                SetBkMode(hdc, 1);
+                SetTextAlign(hdc, 24); // baseline
+                TextOut(hdc, margin, height / 2 + size * 2 / 5, text, text.Length);
+                SelectObject(hdc, old);
+                g.ReleaseHdc(hdc);
+            }
+            var data = bmp.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, bmp.PixelFormat);
+            Marshal.Copy(data.Scan0, raw, 0, raw.Length);
+            bmp.UnlockBits(data);
+        }
+        DeleteObject(font);
+        for (int i = 0; i < raw.Length; i++) raw[i] = core[i] = (byte)raw[i];
+        var near = (int[])raw.Clone();
+        BlurAll(near, width, height, Math.Max(1, size / 12));
+        BlurAll(raw, width, height, Math.Max(1, margin / 2));
+        for (int i = 0; i < raw.Length; i++) glow[i] = (byte)Math.Min(190, near[i] * 45 / 100 + raw[i] * 80 / 100);
+    }
+
+    static void BlurAll(int[] data, int width, int height, int radius)
+    {
+        var line = new int[Math.Max(width, height)];
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int y = 0; y < height; y++) Blur(data, y * width, 1, width, radius, line);
+            for (int x = 0; x < width; x++) Blur(data, x, width, height, radius, line);
+        }
+    }
+
     // One grayscale coverage mask of cw x ch per character.
     public static byte[] BuildMask(string face, string chars, int cw, int ch, bool glow, bool bold, bool italic)
     {
@@ -661,9 +805,62 @@ static class Fonts
     }
 }
 
+// An animation drawn on a bitmap that shares its memory with the pixel array.
+public abstract class Scene : IDisposable
+{
+    public readonly Bitmap Frame;
+    protected readonly int width, height;
+    protected readonly int[] pixels;
+    GCHandle pin;
+
+    protected Scene(int width, int height, Color background)
+    {
+        this.width = width;
+        this.height = height;
+        pixels = new int[width * height];
+        for (int i = 0; i < pixels.Length; i++) pixels[i] = background.ToArgb();
+        pin = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        Frame = new Bitmap(width, height, width * 4, PixelFormat.Format32bppPArgb, pin.AddrOfPinnedObject());
+    }
+
+    public static Scene Create(int width, int height, Settings s, int letter, int seed)
+    {
+        return s.Effect >= 3 ? (Scene)new Hologram(width, height, s, letter, seed) : new Rain(width, height, s, letter, seed);
+    }
+
+    public abstract void Step();
+
+    protected static Color FromHue(int degrees)
+    {
+        float h = degrees / 60f;
+        int x = (int)(255 * (1 - Math.Abs(h % 2 - 1)));
+        switch ((int)h % 6)
+        {
+            case 0: return Color.FromArgb(255, x, 0);
+            case 1: return Color.FromArgb(x, 255, 0);
+            case 2: return Color.FromArgb(0, 255, x);
+            case 3: return Color.FromArgb(0, x, 255);
+            case 4: return Color.FromArgb(x, 0, 255);
+            default: return Color.FromArgb(255, 0, x);
+        }
+    }
+
+    protected static Color Blend(Color a, Color b, float t)
+    {
+        return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t),
+                              (int)(a.B + (b.B - a.B) * t));
+    }
+
+    public void Dispose()
+    {
+        Frame.Dispose();
+        if (pin.IsAllocated) pin.Free();
+    }
+}
+
 // Lanes of glyph slots, either a square grid or letters packed like writing. Only slots whose look changed are redrawn, so it stays light on large screens.
 // Each glyph is stored once as a coverage mask and tinted while it is copied, so any color is free.
-public class Rain : IDisposable
+public class Rain : Scene
 {
     const int Levels = 24;    // 0 = black, Levels-1 = brightest
     const int Head = Levels;  // whitish leading glyph
@@ -673,7 +870,7 @@ public class Rain : IDisposable
     class Drop { public float Y, Speed; public int Column; } // Y runs along the lane, Column picks the lane
 
     readonly Random rnd;
-    readonly int width, height, cw, ch, maskWidth, maskHeight, pitch, slice;
+    readonly int cw, ch, maskWidth, maskHeight, pitch, slice;
     readonly bool fire, words;
     readonly int[] wordWidth;
     readonly int[] sequence; // glyphs in reading order when writing a text, null when random
@@ -691,27 +888,22 @@ public class Rain : IDisposable
     readonly Rectangle[] slot;   // where each slot is on screen
     readonly Point[] offset;      // which part of the glyph mask it shows
     readonly bool soft, joined;
-    readonly int[] glyph, hue, shown, pixels;
+    readonly int[] glyph, hue, shown;
     readonly List<Drop> drops = new List<Drop>();
     readonly float speed, fade;
-    GCHandle pin;
     int tick;
 
-    public readonly Bitmap Frame;
-
-    public Rain(int width, int height, Settings s, int cellHeight, int seed)
+    public Rain(int width, int height, Settings s, int cellHeight, int seed) : base(width, height, s.Background)
     {
         rnd = new Random(seed);
-        this.width = width;
-        this.height = height;
         ch = Math.Max(4, cellHeight);
-        cw = Math.Max(3, Settings.IsElvish(s.FontName) ? ch : ch * 3 / 4);
+        cw = Math.Max(3, Settings.IsElvish(s.FontName) || s.FontName == Settings.Aurebesh ? ch : ch * 3 / 4);
         maskWidth = s.Joined ? ch * 5 / 4 : cw; // packed letters keep their natural width
         direction = s.Direction;
         fire = s.Effect == 2;
         soft = s.Effect == 1;
         joined = s.Joined && direction >= 2; // only horizontal writing is packed
-                speed = 0.12f + s.Speed * 0.09f;          // cells per tick
+        speed = 0.12f + s.Speed * 0.09f;          // cells per tick
         fade = 0.022f + s.Speed * 0.004f;
         mode = s.ColorMode;
         fixedColor = s.Color;
@@ -720,10 +912,7 @@ public class Rain : IDisposable
 
         string chars = s.Characters();
         glyphCount = chars.Length;
-        string face = s.FontName == Settings.Calligraphic && Fonts.ArtanoAvailable ? Fonts.Artano
-            : Settings.IsElvish(s.FontName) ? (Fonts.ElvishAvailable ? Fonts.Elvish : Settings.DefaultFont)
-            : s.FontName != "" ? Fonts.Resolve(s.FontName)
-            : Fonts.FilmAvailable ? Fonts.Film : Settings.DefaultFont;
+        string face = s.Face();
         bool tengwar = face == Fonts.Artano || face == Fonts.Elvish;
         string text = s.SourceText();
         var list = !tengwar ? null : text != null ? Tengwar.Words(text) : s.CharSet == 0 ? Tengwar.RandomWords(48) : null;
@@ -747,7 +936,7 @@ public class Rain : IDisposable
                 string line;
                 if (tengwar) // one letter per cell, without the vowel marks
                 {
-                    var plain = new System.Text.StringBuilder();
+                    var plain = new StringBuilder();
                     foreach (char c in string.Join(" ", list)) if (!Tengwar.IsMark(c)) plain.Append(c);
                     line = plain.ToString();
                 }
@@ -794,35 +983,9 @@ public class Rain : IDisposable
                     drops.Add(d);
                 }
 
-        // The bitmap shares memory with the pixel array.
-        pixels = new int[width * height];
-        for (int i = 0; i < pixels.Length; i++) pixels[i] = background.ToArgb();
-        pin = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-        Frame = new Bitmap(width, height, width * 4, PixelFormat.Format32bppPArgb, pin.AddrOfPinnedObject());
     }
 
     int RandomHue() { return rnd.Next(24) * 15; }
-
-    static Color FromHue(int degrees)
-    {
-        float h = degrees / 60f;
-        int x = (int)(255 * (1 - Math.Abs(h % 2 - 1)));
-        switch ((int)h % 6)
-        {
-            case 0: return Color.FromArgb(255, x, 0);
-            case 1: return Color.FromArgb(x, 255, 0);
-            case 2: return Color.FromArgb(0, 255, x);
-            case 3: return Color.FromArgb(0, x, 255);
-            case 4: return Color.FromArgb(x, 0, 255);
-            default: return Color.FromArgb(255, 0, x);
-        }
-    }
-
-    static Color Blend(Color a, Color b, float t)
-    {
-        return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t),
-                              (int)(a.B + (b.B - a.B) * t));
-    }
 
     void Layout(bool joined, List<Rectangle> places, List<Point> parts, List<int> letters)
     {
@@ -973,7 +1136,7 @@ public class Rain : IDisposable
         });
     }
 
-    public void Step()
+    public override void Step()
     {
         EraseEmbers();
         for (int i = 0; i < light.Length; i++)
@@ -1031,11 +1194,439 @@ public class Rain : IDisposable
         }
         if (fire) DrawEmbers();
     }
+}
 
-    public void Dispose()
+// Lines of information projected in the air: typed letter by letter, with flicker, torn strips and a sweeping band.
+// The screen is split into side-by-side panels and only the rows of each that changed are drawn again.
+public class Hologram : Scene
+{
+    class Line
     {
-        Frame.Dispose();
-        if (pin.IsAllocated) pin.Free();
+        public int X, Y, Width, Height, Size;
+        public byte[] Core, Glow;
+        public int[] Ends;      // where each letter ends, from the left margin
+        public byte[] Hue;      // per column, only for the rainbow
+        public float Typed, Base = 1, Flicker = 1;
+        public int Margin, FlickerTicks;
+        public bool Done { get { return Typed >= Ends.Length; } }
+    }
+
+    class Panel
+    {
+        public int Left, Right;  // the panels cover the whole width between them
+        public int TextLeft, TextRight, Letter;
+        public bool Small;
+        public readonly List<Line> Lines = new List<Line>();
+        public readonly Queue<string> Pending = new Queue<string>(); // rest of a paragraph that did not fit in one line
+        public Line[] Rows;      // the line on each row, if any
+        public bool[] Dirty;
+        public int[] Shift;      // sideways displacement of torn rows
+        public int NextX, NextY, Source, Wait, Glitch;
+        public float Light = 1;
+        public bool Closing;
+    }
+
+    const int CycleStep = 3, CycleTicks = 8, Hues = 24;
+    static readonly byte[] Bayer = MakeBayer();
+
+    readonly Random rnd;
+    readonly Settings settings;
+    readonly string face, characters;
+    readonly string[] source;    // paragraphs, null when random; ">" marks a heading
+    readonly bool ambient, tengwar;
+    readonly float typing, pitch;
+    readonly int scan, grid;
+    readonly int[] across, down; // the glow of the backdrop is the product of both, 0..256
+    readonly Color back, highlight;
+    readonly Color[] rainbow = new Color[Hues], rainbowHot = new Color[Hues];
+    readonly List<Panel> panels = new List<Panel>();
+    readonly float[] sweep;      // light of the band on each row
+    float sweepY;
+    int sweepWait, refreshed, tick, gridShift;
+    float breath = 1;
+    Color tint, hot, deep;
+
+    public Hologram(int width, int height, Settings s, int letter, int seed) : base(width, height, s.Background)
+    {
+        rnd = new Random(seed);
+        settings = s;
+        letter = Math.Max(5, letter);
+        ambient = s.Effect == 3;
+        back = s.Background;
+        highlight = back.GetBrightness() > 0.6f ? Color.Black : Color.White;
+        face = s.Face();
+        tengwar = face == Fonts.Artano || face == Fonts.Elvish;
+        characters = s.Characters();
+        string text = s.TextMode == 3 ? Reports.Text : s.SourceText();
+        if (text != null) source = text.Split('\n');
+        typing = 0.15f + s.Speed * 0.12f;    // letters per tick
+        pitch = 3.1f - s.Density * 0.11f;    // line spacing, in letters
+        scan = Math.Max(2, (int)Math.Round(letter / 10.0));
+        grid = Math.Max(24, Math.Max(width, height) / 20);
+        for (int i = 0; i < Hues; i++)
+        {
+            rainbow[i] = FromHue(i * 360 / Hues);
+            rainbowHot[i] = Blend(rainbow[i], highlight, 0.18f);
+        }
+        SetTint(s.ColorMode == 0 ? s.Color : FromHue(s.ColorMode == 2 ? 210 : 0)); // blue backdrop for the rainbow
+
+        across = new int[width];
+        down = new int[height];
+        for (int x = 0; x < width; x++) across[x] = (int)(256 * Math.Exp(-5 * Math.Pow((x - width / 2.0) / width, 2)));
+        for (int y = 0; y < height; y++) down[y] = (int)(256 * Math.Exp(-6 * Math.Pow((y - height / 2.0) / height, 2)));
+        sweep = new float[height];
+        sweepY = height * 0.1f;
+
+        // A wide panel and a narrow one with smaller letters, repeated on wide screens.
+        bool narrow = width < letter * 26;
+        int groups = narrow ? 1 : Math.Max(1, (int)Math.Round(width / (letter * 56.0)));
+        for (int g = 0; g < groups; g++)
+        {
+            int left = width * g / groups, right = width * (g + 1) / groups;
+            bool side = !narrow && s.Density >= 4;
+            int split = side ? left + (right - left) * 69 / 100 : right;
+            AddPanel(left, split, letter, false);
+            if (side) AddPanel(split, right, Math.Max(5, letter * 55 / 100), true);
+        }
+    }
+
+    void AddPanel(int left, int right, int letter, bool small)
+    {
+        var p = new Panel
+        {
+            Left = left, Right = right, Letter = letter, Small = small,
+            Rows = new Line[height], Dirty = new bool[height], Shift = new int[height]
+        };
+        int border = (right - left) / 14;
+        p.TextLeft = left + border;
+        p.TextRight = right - border;
+        if (source != null) // start at a heading, a different one in each panel
+        {
+            p.Source = rnd.Next(source.Length);
+            while (p.Source > 0 && !source[p.Source].StartsWith(">")) p.Source--;
+        }
+        for (int y = 0; y < height; y++) p.Dirty[y] = true;
+        panels.Add(p);
+        Restart(p);
+        p.Wait = panels.Count == 1 ? 0 : rnd.Next(40);
+    }
+
+    // A new page starts somewhere else, so that no area stays lit for hours.
+    void Restart(Panel p)
+    {
+        foreach (var line in p.Lines) Touch(p, line);
+        p.Lines.Clear();
+        Array.Clear(p.Rows, 0, height);
+        p.Light = 1;
+        p.Closing = false;
+        p.NextX = p.TextLeft + rnd.Next(Math.Max(1, (p.TextRight - p.TextLeft) / 12));
+        p.NextY = height / 40 + rnd.Next(Math.Max(1, (int)(p.Letter * pitch)));
+        p.Wait = 10 + rnd.Next(20);
+    }
+
+    static void Touch(Panel p, Line line)
+    {
+        int end = Math.Min(p.Dirty.Length, line.Y + line.Height);
+        for (int y = Math.Max(0, line.Y); y < end; y++) p.Dirty[y] = true;
+    }
+
+    string RandomText()
+    {
+        var text = new StringBuilder();
+        for (int words = 2 + rnd.Next(4); words > 0; words--)
+        {
+            for (int n = 2 + rnd.Next(8); n > 0; n--) text.Append(characters[rnd.Next(characters.Length)]);
+            if (words > 1) text.Append(' ');
+        }
+        return text.ToString();
+    }
+
+    string Prepare(string text)
+    {
+        if (!tengwar) return text.ToUpperInvariant();
+        var plain = new StringBuilder(); // one letter after another, without the vowel marks
+        foreach (char c in string.Join(" ", Tengwar.Words(text))) if (!Tengwar.IsMark(c)) plain.Append(c);
+        return plain.ToString();
+    }
+
+    // False when the panel is full.
+    bool AddLine(Panel p)
+    {
+        bool heading = false;
+        if (p.Pending.Count == 0)
+        {
+            string text = source == null ? RandomText() : source[p.Source % source.Length];
+            heading = source != null && text.StartsWith(">");
+            if (heading && p.Lines.Count > 0) p.NextY += (int)(p.Letter * pitch * 0.6f);
+            text = source == null ? text : Prepare(Reports.Fill(text.TrimStart('>'), rnd));
+            if (text.Trim() == "") text = RandomText(); // nothing that can be transcribed
+            int letterSize = heading ? p.Letter * 13 / 10 : p.Letter;
+            if (p.NextY + letterSize * pitch > height && p.Lines.Count > 0) return false;
+            Wrap(p, text, letterSize);
+            p.Source++;
+        }
+        else if (p.NextY + p.Letter * pitch > height && p.Lines.Count > 0) return false;
+
+        int size = heading ? p.Letter * 13 / 10 : p.Letter;
+        string shown = p.Pending.Dequeue();
+        var line = new Line { Size = size, Height = Math.Max(4, (int)(size * pitch)) };
+        line.Ends = Fonts.LetterEnds(face, shown, size, settings.Bold, settings.Italic);
+        line.Margin = Math.Max(2, (int)(size * (pitch - 1) / 2));
+        line.Width = line.Ends[line.Ends.Length - 1] + 2 * line.Margin;
+        line.X = p.NextX - line.Margin;
+        line.Y = p.NextY;
+        line.Base = heading ? 1 : 0.65f + 0.35f * (float)rnd.NextDouble();
+        if (p.Small) line.Base *= 0.8f;
+        Fonts.BuildLine(face, shown, size, settings.Bold, settings.Italic, line.Width, line.Height, line.Margin, out line.Core, out line.Glow);
+        if (settings.ColorMode == 2)
+        {
+            line.Hue = new byte[line.Width];
+            int from = 0;
+            for (int i = 0; i < line.Ends.Length; i++)
+            {
+                byte hue = (byte)rnd.Next(Hues);
+                int to = i == line.Ends.Length - 1 ? line.Width : line.Ends[i] + line.Margin;
+                for (; from < to; from++) line.Hue[from] = hue;
+            }
+        }
+        p.Lines.Add(line);
+        for (int y = Math.Max(0, line.Y); y < Math.Min(height, line.Y + line.Height); y++) p.Rows[y] = line;
+        p.NextY += line.Height;
+        return true;
+    }
+
+    // Cuts a paragraph into the lines that fit in the panel, between words where possible.
+    void Wrap(Panel p, string text, int size)
+    {
+        int room = Math.Max(size, p.TextRight - p.NextX);
+        int[] ends = Fonts.LetterEnds(face, text, size, settings.Bold, settings.Italic);
+        int start = 0;
+        while (start < text.Length)
+        {
+            if (text[start] == ' ') { start++; continue; }
+            int origin = start == 0 ? 0 : ends[start - 1], end = start + 1;
+            while (end < text.Length && ends[end] - origin <= room) end++;
+            if (end < text.Length)
+            {
+                int space = text.LastIndexOf(' ', end, end - start);
+                if (space > start) end = space;
+            }
+            p.Pending.Enqueue(text.Substring(start, end - start).TrimEnd());
+            start = end;
+        }
+    }
+
+    void SetTint(Color value)
+    {
+        tint = value;
+        hot = Blend(value, highlight, 0.18f);
+        int gray = Math.Min(value.R, Math.Min(value.G, value.B)) * 9 / 10;
+        deep = Color.FromArgb(value.R - gray, value.G - gray, value.B - gray); // the backdrop keeps only the pure hue
+    }
+
+    void Update(Panel p)
+    {
+        if (p.Closing)
+        {
+            p.Light -= 0.07f;
+            foreach (var line in p.Lines) Touch(p, line);
+            if (p.Light <= 0) Restart(p);
+        }
+        else if (p.Lines.Count > 0 && !p.Lines[p.Lines.Count - 1].Done)
+        {
+            var line = p.Lines[p.Lines.Count - 1];
+            line.Typed += typing * (p.Small ? 1.6f : 1);
+            Touch(p, line);
+            if (line.Done) p.Wait = 2 + rnd.Next(10);
+        }
+        else if (p.Wait > 0) p.Wait--;
+        else if (p.NextY < 0) p.Closing = true; // the full page has been shown long enough
+        else if (!AddLine(p))
+        {
+            p.NextY = -1;
+            p.Wait = 120 + rnd.Next(150);
+        }
+
+        foreach (var line in p.Lines)
+        {
+            if (line.FlickerTicks == 0 && rnd.Next(260) == 0) line.FlickerTicks = 3 + rnd.Next(8);
+            if (line.FlickerTicks == 0) continue;
+            line.FlickerTicks--;
+            line.Flicker = line.FlickerTicks == 0 ? 1 : 0.35f + 0.65f * (float)rnd.NextDouble();
+            Touch(p, line);
+        }
+
+        // Interference: some strips jump sideways for a moment.
+        if (p.Glitch == 0 && rnd.Next(110) == 0) p.Glitch = 4 + rnd.Next(9);
+        if (p.Glitch > 0 && --p.Glitch % 2 == 0)
+        {
+            for (int y = 0; y < height; y++)
+                if (p.Shift[y] != 0) { p.Shift[y] = 0; p.Dirty[y] = true; }
+            for (int n = p.Glitch > 0 ? 3 + rnd.Next(4) : 0; n > 0; n--)
+            {
+                int top = rnd.Next(height), size = 1 + rnd.Next(Math.Max(1, p.Letter * 2 / 3));
+                if (p.Lines.Count > 0 && n > 1) // mostly over the text, where it shows
+                {
+                    var line = p.Lines[rnd.Next(p.Lines.Count)];
+                    top = Math.Max(0, Math.Min(height - 1, line.Y + line.Height / 2 - line.Size / 2 + rnd.Next(line.Size)));
+                }
+                int shift = (rnd.Next(2) * 2 - 1) * (1 + rnd.Next(Math.Max(1, p.Letter)));
+                for (int y = top; y < Math.Min(height, top + size); y++) { p.Shift[y] = shift; p.Dirty[y] = true; }
+            }
+        }
+    }
+
+    void MoveSweep()
+    {
+        float spread = height * 0.018f;
+        int reach = (int)(spread * 3) + 1;
+        Action<bool> band = lit =>
+        {
+            for (int y = Math.Max(0, (int)sweepY - reach); y <= Math.Min(height - 1, (int)sweepY + reach); y++)
+            {
+                sweep[y] = lit ? (float)Math.Exp(-(y - sweepY) * (y - sweepY) / (spread * spread)) : 0;
+                foreach (var p in panels) p.Dirty[y] = true;
+            }
+        };
+        if (sweepWait > 0) { sweepWait--; return; }
+        band(false);
+        sweepY += height * (0.002f + settings.Speed * 0.0008f);
+        if (sweepY > height + reach)
+        {
+            sweepY = -reach;
+            sweepWait = 45 + rnd.Next(120);
+        }
+        else band(true);
+    }
+
+    public override void Step()
+    {
+        tick++;
+        if (settings.ColorMode == 1 && tick % CycleTicks == 0)
+        {
+            SetTint(FromHue(tick / CycleTicks * CycleStep % 360));
+            foreach (var p in panels) foreach (var line in p.Lines) Touch(p, line);
+        }
+        MoveSweep();
+        foreach (var p in panels) Update(p);
+
+        // The backdrop breathes and its grid drifts so slowly that a few rows per tick are enough.
+        if (ambient || settings.ColorMode == 1)
+        {
+            if (refreshed >= height)
+            {
+                refreshed = 0;
+                breath = 1 + 0.2f * (float)Math.Sin(tick * 0.02);
+                gridShift = tick / 40;
+            }
+            int until = Math.Min(height, refreshed + Math.Max(1, height / 24));
+            for (; refreshed < until; refreshed++) foreach (var p in panels) p.Dirty[refreshed] = true;
+        }
+
+        foreach (var p in panels)
+            for (int y = 0; y < height; y++)
+                if (p.Dirty[y])
+                {
+                    p.Dirty[y] = false;
+                    DrawBackdrop(p, y);
+                    if (p.Rows[y] != null) DrawText(p, p.Rows[y], y);
+                }
+    }
+
+    void DrawBackdrop(Panel p, int y)
+    {
+        // Strength of the light over the background color, in 1/65536.
+        int glow = ambient ? (int)(down[y] * 0.26f * breath) : 0;
+        int flat = (int)(sweep[y] * (ambient ? 9000 : 5000));
+        if (p.Shift[y] != 0) flat += rnd.Next(5000); // static
+        if (ambient && (y + gridShift) % grid == 0) flat += down[y] * 10;
+        bool dim = ambient && y % scan == 0;
+        int line = ambient ? down[y] * 10 : 0;
+        int r0 = back.R << 8, g0 = back.G << 8, b0 = back.B << 8;
+        int dr = deep.R - back.R, dg = deep.G - back.G, db = deep.B - back.B;
+        int row = y * width, dither = (y & 7) * 8, next = grid - 1 - (p.Left + gridShift) % grid;
+        for (int x = p.Left; x < p.Right; x++)
+        {
+            int k = glow * across[x] + flat;
+            if (next-- == 0) { k += line * across[x] >> 8; next = grid - 1; }
+            if (dim) k = k * 7 / 8;
+            int d = Bayer[dither + (x & 7)]; // hides the steps of a dark gradient
+            pixels[row + x] = unchecked((int)0xFF000000) | (r0 + (dr * k >> 8) + d >> 8) << 16
+                | (g0 + (dg * k >> 8) + d >> 8) << 8 | b0 + (db * k >> 8) + d >> 8;
+        }
+    }
+
+    void DrawText(Panel p, Line line, int y)
+    {
+        float light = Math.Min(1, line.Base * line.Flicker * (1 + 0.5f * sweep[y])) * p.Light;
+        int glowGain = (int)(light * 256), coreGain = (int)(light * (y % scan == 0 ? 0.6f : 1) * 256);
+        int typed = Math.Min(line.Ends.Length, (int)line.Typed);
+        int edge = line.Done ? line.Width : line.Margin + (typed == 0 ? 0 : line.Ends[typed - 1]);
+        int source = (y - line.Y) * line.Width, target = y * width + line.X + p.Shift[y];
+        int from = Math.Max(0, p.Left - line.X - p.Shift[y]), to = Math.Min(edge, p.Right - line.X - p.Shift[y]);
+        Color t = tint, h = hot;
+        for (int i = from; i < to; i++)
+        {
+            int glow = line.Glow[source + i];
+            if (glow == 0) continue;
+            glow = glow * glowGain >> 8;
+            int core = line.Core[source + i] * coreGain >> 8;
+            if (line.Hue != null) { t = rainbow[line.Hue[i]]; h = rainbowHot[line.Hue[i]]; }
+            int old = pixels[target + i];
+            int r = old >> 16 & 255, g = old >> 8 & 255, b = old & 255;
+            r += (t.R - r) * glow / 255; g += (t.G - g) * glow / 255; b += (t.B - b) * glow / 255;
+            r += (h.R - r) * core / 255; g += (h.G - g) * core / 255; b += (h.B - b) * core / 255;
+            pixels[target + i] = unchecked((int)0xFF000000) | r << 16 | g << 8 | b;
+        }
+
+        // The block that writes.
+        int middle = line.Y + line.Height / 2;
+        if (line.Done || Math.Abs(y - middle) > line.Size * 2 / 5) return;
+        int first = Math.Max(p.Left, line.X + edge + line.Size / 10), last = Math.Min(p.Right, first + line.Size / 2);
+        for (int x = first; x < last; x++) pixels[y * width + x] = Blend(back, hot, 0.8f * light).ToArgb();
+    }
+
+    // Ordered pattern of 0..252 in steps of 4.
+    static byte[] MakeBayer()
+    {
+        var pattern = new byte[64];
+        for (int y = 0; y < 8; y++)
+            for (int x = 0; x < 8; x++)
+            {
+                int value = 0;
+                for (int bit = 0; bit < 3; bit++)
+                    value = value << 2 | ((x ^ y) >> bit & 1) << 1 | (y >> bit & 1);
+                pattern[y * 8 + x] = (byte)(value * 4);
+            }
+        return pattern;
+    }
+}
+
+// The screensaver covering the monitors, until there is a key press, a click or a mouse movement.
+static class FullScreen
+{
+    static readonly List<Form> forms = new List<Form>();
+    static Action finished;
+
+    public static void Show(Settings s, Action whenFinished)
+    {
+        if (forms.Count > 0) return;
+        finished = whenFinished;
+        Cursor.Hide();
+        foreach (var screen in Screen.AllScreens)
+            forms.Add(s.AllMonitors || screen.Primary ? (Form)new RainForm(screen.Bounds, s) : new BlankForm(screen.Bounds, s.Background));
+        foreach (var form in forms) form.Show();
+        forms[0].Activate(); // to receive the keyboard
+    }
+
+    public static void Close()
+    {
+        if (forms.Count == 0) return;
+        var closing = forms.ToArray();
+        forms.Clear();
+        foreach (var form in closing) form.Close();
+        Cursor.Show();
+        finished();
     }
 }
 
@@ -1052,7 +1643,7 @@ class RainForm : Form
     readonly IntPtr previewParent;
     readonly Timer timer = new Timer { Interval = 33 };
     readonly DateTime started = DateTime.UtcNow;
-    Rain rain;
+    Scene rain;
     Point mouseStart;
 
     bool Preview { get { return previewParent != IntPtr.Zero; } }
@@ -1095,12 +1686,8 @@ class RainForm : Form
             Bounds = new Rectangle(0, 0, r.Right, r.Bottom);
             cell = 8;
         }
-        else
-        {
-            Cursor.Hide();
-            mouseStart = Cursor.Position;
-        }
-        rain = new Rain(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height),
+        else mouseStart = Cursor.Position;
+        rain = Scene.Create(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height),
                         settings, cell, Guid.NewGuid().GetHashCode());
         timer.Start();
     }
@@ -1111,10 +1698,23 @@ class RainForm : Form
         else e.Graphics.DrawImageUnscaled(rain.Frame, 0, 0);
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            timer.Dispose();
+            if (rain != null) rain.Dispose();
+            rain = null;
+        }
+        base.Dispose(disposing);
+    }
+
     // Ignore input for the first moment so the click that launched it does not close it.
+    bool JustStarted { get { return (DateTime.UtcNow - started).TotalMilliseconds < 600; } }
+
     void Quit()
     {
-        if (!Preview && (DateTime.UtcNow - started).TotalMilliseconds > 600) Application.Exit();
+        if (!Preview && !JustStarted) FullScreen.Close();
     }
 
     protected override void OnKeyDown(KeyEventArgs e) { Quit(); }
@@ -1123,6 +1723,7 @@ class RainForm : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         Point p = Cursor.Position;
+        if (JustStarted) mouseStart = p;
         if (Math.Abs(p.X - mouseStart.X) + Math.Abs(p.Y - mouseStart.Y) > 12) Quit();
     }
 }
@@ -1139,8 +1740,8 @@ class BlankForm : Form
         TopMost = true;
         BackColor = background;
         Bounds = bounds;
-        MouseDown += delegate { Application.Exit(); };
-        KeyDown += delegate { Application.Exit(); };
+        MouseDown += delegate { FullScreen.Close(); };
+        KeyDown += delegate { FullScreen.Close(); };
     }
 }
 
@@ -1148,7 +1749,7 @@ class BlankForm : Form
 class PreviewPanel : Control
 {
     readonly Timer timer = new Timer { Interval = 33 };
-    Rain rain;
+    Scene rain;
 
     public PreviewPanel()
     {
@@ -1158,10 +1759,12 @@ class PreviewPanel : Control
         timer.Start();
     }
 
+    public bool Running { set { timer.Enabled = value; } }
+
     public void Apply(Settings s)
     {
         if (rain != null) rain.Dispose();
-        rain = new Rain(Math.Max(1, Width), Math.Max(1, Height), s, s.Size, 7);
+        rain = Scene.Create(Math.Max(1, Width), Math.Max(1, Height), s, s.Size, 7);
         for (int i = 0; i < 90; i++) rain.Step(); // start with the screen already raining
         Invalidate();
     }
@@ -1186,7 +1789,7 @@ class PreviewPanel : Control
 
 class SettingsForm : Form
 {
-    readonly Panel options = new Panel { Location = new Point(0, 152), Size = new Size(360, 446) };
+    readonly Panel options = new Panel { Location = new Point(0, 112), Size = new Size(360, 446) };
 
     public SettingsForm()
     {
@@ -1195,32 +1798,32 @@ class SettingsForm : Form
         Font = new Font("Segoe UI", 9f);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(820, 648);
+        ClientSize = new Size(820, 608);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
 
-        // Three choices; only "Personalizado" shows the detailed options below.
+        // The presets and "Personalizado", which shows the detailed options below.
         var classic = Radio(Language.T("C\u00F3digo cl\u00E1sico", "Classic code"), 10, !s.Advanced && s.Preset == 0);
-        var elven = Radio(Language.T("Grabado \u00E9lfico", "Elvish engraving"), 68, !s.Advanced && s.Preset == 1);
-        var own = Radio(Language.T("Personalizado", "Custom"), 126, s.Advanced);
+        var elven = Radio(Language.T("Grabado \u00E9lfico", "Elvish engraving"), 34, !s.Advanced && s.Preset == 1);
+        var holo = Radio(Language.T("Holograma", "Hologram"), 58, !s.Advanced && s.Preset == 2);
+        var own = Radio(Language.T("Personalizado", "Custom"), 82, s.Advanced);
 
-        // Under each preset: what it looks like and who made its font.
-        var classicNote = Note(34, 32, 326);
-        var elvenNote = Note(34, 90, 232);
-        var elvenFont = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 66), Width = 206 };
+        // Below the list: what the chosen preset looks like and who made its font.
+        var presetNote = new LinkLabel { Location = new Point(34, 114), Size = new Size(326, 36), ForeColor = SystemColors.GrayText };
+        Controls.Add(presetNote);
+        var elvenFont = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 32), Width = 206 };
         elvenFont.Items.AddRange(new object[] { Language.T("Letra: Alcarin", "Lettering: Alcarin"), Language.T("Letra: Artano (caligr\u00E1fica)", "Lettering: Artano (calligraphic)") });
         elvenFont.SelectedIndex = s.ElvishFont;
         Controls.Add(elvenFont);
-        var classicWeb = SmallButton(Language.T("Ir a la web", "Visit website"), 150, 8, 90);
-        var classicAdd = SmallButton(Language.T("A\u00F1adir archivo...", "Add file..."), 244, 8, 112);
-        var elvenGet = SmallButton(Language.T("Descargar", "Download"), 268, 100, 88);
+        var presetGet = SmallButton(Language.T("Descargar", "Download"), 34, 156, 100);
+        var presetAdd = SmallButton(Language.T("A\u00F1adir archivo...", "Add file..."), 140, 156, 120);
 
         var speed = Slider(Language.T("Velocidad", "Speed"), 0, 1, 10, s.Speed);
         var density = Slider(Language.T("Densidad", "Density"), 28, 1, 10, s.Density);
         var size = Slider(Language.T("Tama\u00F1o de letra", "Letter size"), 56, 10, 40, s.Size);
         var direction = Choice(Language.T("Direcci\u00F3n", "Direction"), 88, s.Direction, Language.T("Hacia abajo", "Down"), Language.T("Hacia arriba", "Up"), Language.T("Hacia la derecha", "Right"), Language.T("Hacia la izquierda", "Left"));
-        var effect = Choice(Language.T("Estilo", "Style"), 116, s.Effect, Language.T("Lluvia: golpe y estela", "Rain: bright head and trail"), Language.T("Grabado: surge y se desvanece", "Engraving: fades in and out"), Language.T("Fuego: se traza con brasas", "Fire: traced with embers"));
+        var effect = Choice(Language.T("Estilo", "Style"), 116, s.Effect, Language.T("Lluvia: golpe y estela", "Rain: bright head and trail"), Language.T("Grabado: surge y se desvanece", "Engraving: fades in and out"), Language.T("Fuego: se traza con brasas", "Fire: traced with embers"), Language.T("Holograma: ambiente luminoso", "Hologram: lit backdrop"), Language.T("Holograma: fondo plano", "Hologram: plain background"));
         var letters = Choice(Language.T("Letras", "Spacing"), 144, s.Joined ? 1 : 0, Language.T("En cuadr\u00EDcula", "On a grid"), Language.T("Unidas, como escritura", "Joined, like handwriting"));
         var mode = Choice(Language.T("Modo de color", "Color mode"), 172, s.ColorMode, Language.T("Un color fijo", "Single color"), Language.T("Cambiante (todo a la vez)", "Cycling (all together)"), Language.T("Arco\u00EDris (cada letra)", "Rainbow (each letter)"));
 
@@ -1233,12 +1836,12 @@ class SettingsForm : Form
         back.Left = 270;
         back.Width = color.Width = 75;
 
-        var style = Choice(Language.T("Fuente", "Font"), 234, s.FontName == "" ? 0 : s.FontName == Settings.Elvish ? 1 : s.FontName == Settings.Calligraphic ? 2 : 3,
-                           Language.T("Cl\u00E1sica", "Classic"), Language.T("\u00C9lfica (Alcarin)", "Elvish (Alcarin)"), Language.T("\u00C9lfica (Artano)", "Elvish (Artano)"), Language.T("Personalizada", "Custom"));
+        var style = Choice(Language.T("Fuente", "Font"), 234, s.FontName == "" ? 0 : s.FontName == Settings.Elvish ? 1 : s.FontName == Settings.Calligraphic ? 2 : s.FontName == Settings.Aurebesh ? 3 : 4,
+                           Language.T("Cl\u00E1sica", "Classic"), Language.T("\u00C9lfica (Alcarin)", "Elvish (Alcarin)"), Language.T("\u00C9lfica (Artano)", "Elvish (Artano)"), Language.T("Holograma (Aurebesh)", "Hologram (Aurebesh)"), Language.T("Personalizada", "Custom"));
         var systemLabel = AddLabel(Language.T("Fuente del sistema", "System font"), 264);
         var fonts = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(135, 260), Width = 175, DropDownWidth = 260 };
         foreach (string family in Fonts.Families()) fonts.Items.Add(family);
-        string current = s.FontName != "" && !Settings.IsElvish(s.FontName) ? s.FontName : Settings.DefaultFont;
+        string current = s.FontName != "" && !s.FontName.StartsWith("@") ? s.FontName : Settings.DefaultFont;
         if (!fonts.Items.Contains(current)) fonts.Items.Add(current);
         fonts.SelectedItem = current;
         options.Controls.Add(fonts);
@@ -1261,7 +1864,7 @@ class SettingsForm : Form
         options.Controls.Add(download);
         options.Controls.Add(addFile);
 
-        var textMode = Choice(Language.T("Texto", "Text"), 328, s.TextMode, Language.T("Aleatorio", "Random"), Language.T("Relato \u00E9lfico", "Elvish tale"), Language.T("Texto propio", "Your own text"));
+        var textMode = Choice(Language.T("Texto", "Text"), 328, s.TextMode, Language.T("Aleatorio", "Random"), Language.T("Relato \u00E9lfico", "Elvish tale"), Language.T("Texto propio", "Your own text"), Language.T("Informes del holograma", "Hologram reports"));
         AddLabel(Language.T("Caracteres", "Characters"), 358);
         var set = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(135, 354), Width = 210 };
         set.Items.AddRange(new object[] { Language.T("Los de la fuente", "From the font"), Language.T("Binario", "Binary"), Language.T("Letras y n\u00FAmeros", "Letters and numbers"), Language.T("Personalizados", "Custom") });
@@ -1298,39 +1901,56 @@ class SettingsForm : Form
         options.Controls.Add(bold);
         options.Controls.Add(italic);
         Controls.Add(options);
-        letters.Enabled = direction.SelectedIndex >= 2;
-        direction.SelectedIndexChanged += delegate { letters.Enabled = direction.SelectedIndex >= 2; };
+        // The hologram always writes in lines, from top to bottom.
+        EventHandler limits = delegate
+        {
+            direction.Enabled = effect.SelectedIndex < 3;
+            letters.Enabled = direction.Enabled && direction.SelectedIndex >= 2;
+        };
+        limits(null, EventArgs.Empty);
+        direction.SelectedIndexChanged += limits;
+        effect.SelectedIndexChanged += limits;
 
-        var monitors = new CheckBox { Text = Language.T("Lluvia en todos los monitores", "Show on all monitors"), Checked = s.AllMonitors, AutoSize = true, Location = new Point(15, 612) };
+        var monitors = new CheckBox { Text = Language.T("Mostrar en todos los monitores", "Show on all monitors"), Checked = s.AllMonitors, AutoSize = true, Location = new Point(15, 572) };
         Controls.Add(monitors);
-        var preview = new PreviewPanel { Location = new Point(365, 15), Size = new Size(440, 578) };
+        var preview = new PreviewPanel { Location = new Point(365, 15), Size = new Size(440, 538) };
         Controls.Add(preview);
-        var ok = new Button { Text = Language.T("Aceptar", "OK"), Location = new Point(635, 608), Size = new Size(80, 27) };
-        var cancel = new Button { Text = Language.T("Cancelar", "Cancel"), Location = new Point(725, 608), Size = new Size(80, 27), DialogResult = DialogResult.Cancel };
+        var full = new Button { Text = Language.T("Ver a pantalla completa", "View full screen"), Location = new Point(365, 568), Size = new Size(170, 27) };
+        Controls.Add(full);
+        var ok = new Button { Text = Language.T("Aceptar", "OK"), Location = new Point(635, 568), Size = new Size(80, 27) };
+        var cancel = new Button { Text = Language.T("Cancelar", "Cancel"), Location = new Point(725, 568), Size = new Size(80, 27), DialogResult = DialogResult.Cancel };
+
+        // The fonts with an author to credit, in the order of the "Fuente" list.
+        string[] names = { Fonts.Film, Fonts.Elvish, Fonts.Artano, Fonts.Aurebesh };
+        string[] authors = { Fonts.FilmAuthor, Fonts.ElvishAuthor, Fonts.ArtanoAuthor, Fonts.AurebeshAuthor };
+        string[] pages = { Fonts.FilmPage, Fonts.ElvishPage, Fonts.ArtanoPage, Fonts.AurebeshPage };
+        string[] prefixes = { "MatrixCodeNfi", "AlcarinTengwar", "TengwarArtano", "AurebeshAF" };
+        Func<int, bool> available = font => font == 0 ? Fonts.FilmAvailable : font == 1 ? Fonts.ElvishAvailable
+            : font == 2 ? Fonts.ArtanoAvailable : Fonts.AurebeshAvailable;
+        Func<int> presetFont = () => elven.Checked ? 1 + elvenFont.SelectedIndex : holo.Checked ? 3 : 0;
+        // FontSpace refuses downloads from programs, so the film font can only be fetched in the browser.
+        Func<int, string> getText = font => font == 0 ? Language.T("Ir a la web", "Visit website") : Language.T("Descargar", "Download");
 
         Action fontHelp = delegate
         {
-            Credit(classicNote, Language.T("Lluvia verde que cae, como en la pel\u00EDcula.", "Green code falling down the screen."),
-                   Fonts.FilmAvailable ? Language.T("Fuente de ", "Font by ") + Fonts.FilmAuthor + "." : Language.T("Sin la fuente de ", "Missing the font by ") + Fonts.FilmAuthor + ".",
-                   Fonts.FilmAuthor);
-            bool ring = elvenFont.SelectedIndex == 1;
-            string elvenAuthor = ring ? Fonts.ArtanoAuthor : Fonts.ElvishAuthor;
-            bool elvenHere = ring ? Fonts.ArtanoAvailable : Fonts.ElvishAvailable;
-            Credit(elvenNote, Language.T("Escritura que traza el fuego, con brasas.", "Writing traced by fire, with embers."),
-                   (elvenHere ? Language.T("Fuente de ", "Font by ") : Language.T("Falta la de ", "Missing: font by ")) + elvenAuthor + ".", elvenAuthor);
-            classicWeb.Visible = classicAdd.Visible = !Fonts.FilmAvailable;
-            elvenGet.Visible = !elvenHere;
+            int font = presetFont();
+            bool here = available(font), preset = !own.Checked;
+            Credit(presetNote, elven.Checked ? Language.T("Escritura que traza el fuego, con brasas.", "Writing traced by fire, with embers.")
+                    : holo.Checked ? Language.T("L\u00EDneas de informaci\u00F3n proyectadas en el aire.", "Lines of information projected in the air.")
+                    : Language.T("Lluvia verde que cae, como en la pel\u00EDcula.", "Green code falling down the screen."),
+                   (here ? Language.T("Fuente de ", "Font by ") : Language.T("Falta la fuente de ", "Missing the font by ")) + authors[font] + ".", authors[font]);
+            presetNote.Visible = preset;
+            presetGet.Visible = presetAdd.Visible = preset && !here;
+            presetGet.Text = getText(font);
 
             int pick = style.SelectedIndex;
-            bool system = pick == 3, here = pick == 0 ? Fonts.FilmAvailable : pick == 1 ? Fonts.ElvishAvailable : Fonts.ArtanoAvailable;
+            bool system = pick == 4;
             systemLabel.Visible = fonts.Visible = browse.Visible = system;
             hint.Visible = !system;
-            string name = pick == 0 ? Fonts.Film : pick == 1 ? Fonts.Elvish : Fonts.Artano;
-            string author = pick == 0 ? Fonts.FilmAuthor : pick == 1 ? Fonts.ElvishAuthor : Fonts.ArtanoAuthor;
-            Credit(hint, null, (here ? "" : Language.T("Falta ", "Missing ")) + name + Language.T(", de ", ", by ") + author + ".", author);
-            download.Visible = addFile.Visible = !system && !here;
-            // FontSpace refuses downloads from programs, so the film font can only be fetched in the browser.
-            download.Text = pick == 0 ? Language.T("Ir a la web", "Visit website") : Language.T("Descargar", "Download");
+            here = system || available(pick);
+            if (!system) Credit(hint, null, (here ? "" : Language.T("Falta ", "Missing ")) + names[pick] + Language.T(", de ", ", by ") + authors[pick] + ".", authors[pick]);
+            download.Visible = addFile.Visible = !here;
+            download.Text = getText(pick);
         };
 
         Action collect = delegate
@@ -1341,14 +1961,20 @@ class SettingsForm : Form
             s.TextMode = textMode.SelectedIndex; s.OwnText = ownText;
             s.AllMonitors = monitors.Checked;
             s.Advanced = own.Checked;
-            if (!own.Checked) s.Preset = elven.Checked ? 1 : 0;
+            if (!own.Checked) s.Preset = elven.Checked ? 1 : holo.Checked ? 2 : 0;
             s.FontName = style.SelectedIndex == 0 ? "" : style.SelectedIndex == 1 ? Settings.Elvish
-                : style.SelectedIndex == 2 ? Settings.Calligraphic : (string)fonts.SelectedItem;
+                : style.SelectedIndex == 2 ? Settings.Calligraphic : style.SelectedIndex == 3 ? Settings.Aurebesh : (string)fonts.SelectedItem;
             s.ElvishFont = elvenFont.SelectedIndex;
             s.Direction = direction.SelectedIndex; s.Effect = effect.SelectedIndex; s.Joined = letters.SelectedIndex == 1;
             s.Bold = bold.Checked; s.Italic = italic.Checked;
         };
         EventHandler refresh = delegate { collect(); preview.Apply(s.Effective()); };
+        full.Click += delegate // shows the current choices without saving them
+        {
+            collect();
+            preview.Running = false;
+            FullScreen.Show(s.Effective(), delegate { preview.Running = true; Activate(); });
+        };
         EventHandler switched = delegate
         {
             options.Visible = own.Checked;
@@ -1357,29 +1983,26 @@ class SettingsForm : Form
         };
         Action rescan = delegate { Fonts.Rescan(); switched(null, EventArgs.Empty); };
 
-        classicNote.LinkClicked += delegate { Open(Fonts.FilmPage); };
-        elvenNote.LinkClicked += delegate { Open(elvenFont.SelectedIndex == 1 ? Fonts.ArtanoPage : Fonts.ElvishPage); };
-        hint.LinkClicked += delegate { Open(style.SelectedIndex == 0 ? Fonts.FilmPage : style.SelectedIndex == 1 ? Fonts.ElvishPage : Fonts.ArtanoPage); };
-        classicWeb.Click += delegate { Open(Fonts.FilmPage); };
-        classicAdd.Click += delegate { if (AddFont("MatrixCodeNfi")) rescan(); };
-        elvenGet.Click += delegate { if (FetchElvish(elvenFont.SelectedIndex == 1)) rescan(); };
+        Action<int> get = delegate(int font)
+        {
+            if (font == 0) Open(pages[0]);
+            else if (Fetch(names[font], pages[font])) rescan();
+        };
+        Action<int> add = delegate(int font) { if (AddFont(prefixes[font])) rescan(); };
+        presetNote.LinkClicked += delegate { Open(pages[presetFont()]); };
+        presetGet.Click += delegate { get(presetFont()); };
+        presetAdd.Click += delegate { add(presetFont()); };
         elvenFont.SelectedIndexChanged += switched;
-        download.Click += delegate
-        {
-            if (style.SelectedIndex == 0) Open(Fonts.FilmPage);
-            else if (FetchElvish(style.SelectedIndex == 2)) rescan();
-        };
-        addFile.Click += delegate
-        {
-            int pick = style.SelectedIndex;
-            if (AddFont(pick == 1 ? "AlcarinTengwar" : pick == 2 ? "TengwarArtano" : "MatrixCodeNfi")) rescan();
-        };
+        hint.LinkClicked += delegate { Open(pages[style.SelectedIndex]); };
+        download.Click += delegate { get(style.SelectedIndex); };
+        addFile.Click += delegate { add(style.SelectedIndex); };
 
         foreach (var box in new[] { mode, set, fonts, direction, effect, letters, textMode }) box.SelectedIndexChanged += refresh;
         foreach (var bar in new[] { speed, density, size }) bar.ValueChanged += refresh;
         style.SelectedIndexChanged += switched;
         classic.CheckedChanged += switched;
         elven.CheckedChanged += switched;
+        holo.CheckedChanged += switched;
         own.CheckedChanged += switched;
         custom.TextChanged += refresh;
         bold.CheckedChanged += refresh;
@@ -1415,13 +2038,6 @@ class SettingsForm : Form
         return radio;
     }
 
-    LinkLabel Note(int x, int y, int width)
-    {
-        var note = new LinkLabel { Location = new Point(x, y), Size = new Size(width, 34), ForeColor = SystemColors.GrayText };
-        Controls.Add(note);
-        return note;
-    }
-
     Button SmallButton(string text, int x, int y, int width)
     {
         var button = new Button { Text = text, Location = new Point(x, y), Size = new Size(width, 24), Visible = false };
@@ -1441,19 +2057,19 @@ class SettingsForm : Form
         return button;
     }
 
-    bool FetchElvish(bool artano)
+    bool Fetch(string font, string page)
     {
         try
         {
             Cursor = Cursors.WaitCursor;
-            Fonts.DownloadElvish(artano);
+            Fonts.Download(font);
             return true;
         }
         catch (Exception ex)
         {
             if (!(ex is WebException || ex is IOException || ex is UnauthorizedAccessException)) throw;
             if (MessageBox.Show(this, Language.T("No se pudo descargar: ", "Could not download: ") + ex.Message + Language.T("\n\n\u00BFAbrir la p\u00E1gina de la fuente?", "\n\nOpen the font's web page?"),
-                    Text, MessageBoxButtons.YesNo) == DialogResult.Yes) Open(artano ? Fonts.ArtanoPage : Fonts.ElvishPage);
+                    Text, MessageBoxButtons.YesNo) == DialogResult.Yes) Open(page);
             return false;
         }
         finally { Cursor = Cursors.Default; }
@@ -1527,14 +2143,8 @@ static class Program
         if (mode.StartsWith("/s"))
         {
             var s = Settings.Load().Effective();
-            foreach (var screen in Screen.AllScreens)
-            {
-                Form form = s.AllMonitors || screen.Primary
-                    ? (Form)new RainForm(screen.Bounds, s)
-                    : new BlankForm(screen.Bounds, s.Background);
-                form.Show();
-            }
-            Application.Run(); // any window calls Application.Exit on input
+            FullScreen.Show(s, Application.Exit);
+            Application.Run();
         }
         else if (mode.StartsWith("/p"))
         {
