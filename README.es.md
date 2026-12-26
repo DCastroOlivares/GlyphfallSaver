@@ -2,7 +2,7 @@
 
 [English](README.md) | **Español**
 
-Salvapantallas de escritura animada (lluvia de código, escritura élfica de fuego, informes holográficos, runas talladas en piedra y un terminal retro) para Windows 10 y 11. Un solo archivo C#, sin dependencias.
+Salvapantallas de escritura animada (lluvia de código, escritura élfica de fuego, informes holográficos, runas talladas en piedra, un terminal retro, una pantalla de hacker y una sesión de «vibe coding») para Windows 10 y 11. Un solo archivo C#, sin dependencias.
 
 ![Vista previa](images/vista-previa.png)
 
@@ -13,6 +13,10 @@ Salvapantallas de escritura animada (lluvia de código, escritura élfica de fue
 ![Runas de piedra](images/vista-runas.png)
 
 ![Terminal retro](images/vista-terminal.png)
+
+![Hacker](images/vista-hacker.png)
+
+![Vibe coding](images/vista-vibe.png)
 
 ## Compilar
 
@@ -29,9 +33,9 @@ Si mueves o borras el archivo, Windows deja de mostrar el salvapantallas.
 
 ## Opciones
 
-En *Configuración del protector de pantalla* > **Configuración**: eliges «Código clásico», «Grabado élfico», «Holograma», «Runas de piedra», «Terminal retro» o «Personalizado».
-Con «Personalizado» puedes reconstruir cualquiera de los otros modos y ajustar: velocidad, densidad, tamaño de letra, dirección, estilo de aparición y desaparición (lluvia con estela, grabado suave, fuego con brasas, holograma con parpadeos e interferencias sobre ambiente luminoso o fondo plano, runas que se tallan brillando en la piedra, o monitor antiguo con líneas de barrido, cursor intermitente y pantalla curvada opcional), letras en cuadrícula o unidas como escritura (solo en horizontal), negrita y cursiva, texto (aleatorio, relato élfico original, informes originales del holograma, versos originales de las runas, registros originales del terminal o el tuyo, con transcripción aproximada a Tengwar o a runas),
-color de fondo (en el estilo de piedra, el tono de la roca), color de las letras (fijo, cambiante o arcoíris por letra), fuente (clásica, élfica, Aurebesh, runas, terminal o personalizada: del sistema o un archivo .ttf/.otf), caracteres (los de la fuente, binario, letras y números o propios) y si se muestra en todos los monitores
+En *Configuración del protector de pantalla* > **Configuración**: eliges «Código clásico», «Grabado élfico», «Holograma», «Runas de piedra», «Terminal retro», «Hacker», «Vibe coding» o «Personalizado».
+Con «Personalizado» puedes reconstruir cualquiera de los otros modos y ajustar: velocidad, densidad, tamaño de letra, dirección, estilo de aparición y desaparición (lluvia con estela, grabado suave, fuego con brasas, holograma con parpadeos e interferencias sobre ambiente luminoso o fondo plano, runas que se tallan brillando en la piedra, monitor antiguo con líneas de barrido, cursor intermitente y pantalla curvada opcional, o escritorio con una a cuatro ventanas, donde se escribe código a toda velocidad o se conversa con un asistente que va cambiando un programa, con colores variados o tonos de uno solo), letras en cuadrícula o unidas como escritura (solo en horizontal), negrita y cursiva, texto (aleatorio, relato élfico original, informes originales del holograma, versos originales de las runas, registros originales del terminal, «Lorem ipsum», programas inventados del hacker, charlas originales con el asistente o el tuyo, con transcripción aproximada a Tengwar o a runas),
+color de fondo (en el estilo de piedra, el tono de la roca), color de las letras (fijo, cambiante o arcoíris por letra), fuente (clásica, élfica, Aurebesh, runas, terminal, código o personalizada: del sistema o un archivo .ttf/.otf), caracteres (los de la fuente, binario, letras y números o propios) y si se muestra en todos los monitores
 o solo en el principal. La ventana muestra una vista previa en vivo, y **Ver a pantalla completa** enseña lo elegido en tus monitores sin guardarlo.
 
 La ventana aparece en español si Windows está en español, y en inglés con cualquier otro idioma.
@@ -50,7 +54,9 @@ La opción «Piedra (runas)» usa Calligraphy Dragon Runes, también incluida.
 
 La opción «Terminal (VT323)» usa VT323, también incluida.
 
-Si falta una de estas fuentes, la ventana de ajustes permite descargar Alcarin Tengwar, Tengwar Artano, Aurebesh AF, Calligraphy Dragon Runes o VT323, abrir la web de Matrix Code NFI
+La opción «Código (JetBrains Mono)» usa JetBrains Mono, también incluida.
+
+Si falta una de estas fuentes, la ventana de ajustes permite descargar Alcarin Tengwar, Tengwar Artano, Aurebesh AF, Calligraphy Dragon Runes, VT323 o JetBrains Mono, abrir la web de Matrix Code NFI
 y añadir el archivo descargado (también en `.zip`).
 
 ## Créditos
@@ -65,6 +71,12 @@ Si eres titular de derechos y quieres que se retire, abre una incidencia.
 [SIL Open Font License 1.1](fonts/CalligraphyDragonRunes-OFL.txt). Incluida. El alfabeto que dibuja lo diseñó Bethesda Softworks.
 
 [VT323](https://fonts.google.com/specimen/VT323), de Peter Hull, con la [SIL Open Font License 1.1](fonts/VT323-OFL.txt). Incluida.
+
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), de JetBrains, con la [SIL Open Font License 1.1](fonts/JetBrainsMono-OFL.txt). Incluida.
+
+El modo «Hacker» es solo decorativo: sus programas, herramientas y datos son inventados, no se conecta a ninguna parte y las direcciones que muestra están reservadas para documentación.
+
+En «Vibe coding», Nimbo es un asistente inventado: no hay ninguna IA detrás, y sus conversaciones, programas y dibujos son originales.
 
 [Matrix Code NFI](https://www.fontspace.com/matrix-code-nfi-font-f11467) © 2003
 [Norfok Incredible Font Design](https://www.fontspace.com/matrix-code-nfi-font-f11467). Es gratuita para uso privado; el uso comercial requiere comprar una licencia al autor.

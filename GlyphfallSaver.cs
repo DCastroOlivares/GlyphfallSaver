@@ -8,6 +8,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -21,10 +22,12 @@ public class Settings
     public Color Color = Color.FromArgb(0, 230, 70);
     public Color Background = Color.Black;
     public bool Advanced = false; // simple mode uses one of the presets and keeps the advanced values
-    public int Preset = 0;        // 0 classic code, 1 elvish engraving, 2 hologram, 3 stone runes, 4 retro terminal
+    public int Preset = 0;        // 0 classic code, 1 elvish engraving, 2 hologram, 3 stone runes, 4 retro terminal, 5 hacker, 6 vibe coding
     public int Direction = 0; // 0 down, 1 up, 2 right, 3 left
-    public int Effect = 0;    // 0 rain, 1 soft "engraving", 2 traced by fire, 3 hologram with a lit backdrop, 4 hologram on a plain one, 5 carved in stone, 6 old terminal
+    public int Effect = 0;    // 0 rain, 1 soft "engraving", 2 traced by fire, 3 hologram with a lit backdrop, 4 hologram on a plain one, 5 carved in stone, 6 old terminal, 7 desktop with code windows, 8 desktop with an assistant
     public bool Curved = true; // the glass of the old terminal
+    public int Windows = 4;    // 1..4, of the two desktops
+    public bool VariedColors = true; // there, each kind of word has its color; otherwise, tones of a single one
     public int ElvishFont = 0; // font of the elvish preset: 0 Alcarin, 1 Artano
     public bool Joined = false; // false: square grid; true: letters packed along the writing direction
     public bool Bold = false, Italic = false;
@@ -33,10 +36,11 @@ public class Settings
     public const string Aurebesh = "@aurebesh";
     public const string Runes = "@runes";
     public const string Terminal = "@terminal";
+    public const string Code = "@code";
     public static bool IsElvish(string name) { return name == Elvish || name == Calligraphic; }
     public int ColorMode = 0; // 0 fixed, 1 everything cycles together, 2 rainbow (one color per letter)
     public int CharSet = 0;   // 0 katakana, 1 binary, 2 latin, 3 custom
-    public int TextMode = 0;     // 0 random letters, 1 the built-in tale, 2 the user's own text, 3 the built-in reports, 4 the verses of the runes, 5 the logs of the terminal
+    public int TextMode = 0;     // 0 random letters, 1 the built-in tale, 2 the user's own text, 3 the built-in reports, 4 the verses of the runes, 5 the logs of the terminal, 6 lorem ipsum, 7 the programs of the hacker, 8 the conversations with the assistant
     public string OwnText = "";
     public string CustomChars = "";
     public bool AllMonitors = true;
@@ -53,13 +57,15 @@ public class Settings
             s.Density = Read(k, "Density", s.Density, 1, 10);
             s.Size = Read(k, "Size", s.Size, 10, 40);
             s.Advanced = Read(k, "Advanced", 0, 0, 1) == 1;
-            s.Preset = Read(k, "Preset", s.Preset, 0, 4);
+            s.Preset = Read(k, "Preset", s.Preset, 0, 6);
             s.Direction = Read(k, "Direction", s.Direction, 0, 3);
             s.Bold = Read(k, "Bold", 0, 0, 1) == 1;
             s.Italic = Read(k, "Italic", 0, 0, 1) == 1;
             s.Joined = Read(k, "Joined", 0, 0, 1) == 1;
-            s.Effect = Read(k, "Effect", s.Effect, 0, 6);
+            s.Effect = Read(k, "Effect", s.Effect, 0, 8);
             s.Curved = Read(k, "Curved", 1, 0, 1) == 1;
+            s.Windows = Read(k, "Windows", s.Windows, 1, 4);
+            s.VariedColors = Read(k, "VariedColors", 1, 0, 1) == 1;
             s.ElvishFont = Read(k, "ElvishFont", 0, 0, 1);
             s.ColorMode = Read(k, "ColorMode", s.ColorMode, 0, 2);
             s.CharSet = Read(k, "CharSet", s.CharSet, 0, 3);
@@ -69,7 +75,7 @@ public class Settings
             s.FontName = k.GetValue("FontName") as string ?? "";
             object back = k.GetValue("Background");
             if (back is int) s.Background = Color.FromArgb(255, Color.FromArgb((int)back));
-            s.TextMode = Read(k, "TextMode", 0, 0, 5);
+            s.TextMode = Read(k, "TextMode", 0, 0, 8);
             s.OwnText = k.GetValue("OwnText") as string ?? "";
             s.CustomChars = k.GetValue("CustomChars") as string ?? "";
         }
@@ -86,7 +92,7 @@ public class Settings
     public string SourceText()
     {
         string text = TextMode == 1 ? Tengwar.Tale : TextMode == 2 ? OwnText : TextMode == 3 ? Reports.Fill(Reports.Text.Replace(">", ""), new Random(4)) : TextMode == 4 ? global::Runes.Tale
-            : TextMode == 5 ? Reports.Fill(Logs.Lines.Replace(">", ""), new Random(4)) : "";
+            : TextMode == 5 ? Reports.Fill(Logs.Lines.Replace(">", ""), new Random(4)) : TextMode == 6 ? Lorem.Text : TextMode == 7 ? Programs.Lines : TextMode == 8 ? Stories.Lines.Replace(">", "") : "";
         text = string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
         return text == "" ? null : text;
     }
@@ -94,7 +100,7 @@ public class Settings
     // The same text as separate paragraphs, for the styles that write in lines; ">" marks a heading.
     public string[] Paragraphs()
     {
-        string text = TextMode == 3 ? Reports.Text : TextMode == 4 ? global::Runes.Tale : TextMode == 5 ? Logs.Lines : SourceText();
+        string text = TextMode == 3 ? Reports.Text : TextMode == 4 ? global::Runes.Tale : TextMode == 5 ? Logs.Lines : TextMode == 6 ? Lorem.Text : TextMode == 7 ? Programs.Lines : TextMode == 8 ? Stories.Lines : SourceText();
         return text == null ? null : text.Split('\n');
     }
 
@@ -106,6 +112,7 @@ public class Settings
         if (FontName == Aurebesh) return Fonts.AurebeshAvailable ? Fonts.Aurebesh : DefaultFont;
         if (FontName == Runes) return Fonts.RunesAvailable ? Fonts.Runes : DefaultFont;
         if (FontName == Terminal) return Fonts.TerminalAvailable ? Fonts.Terminal : DefaultFont;
+        if (FontName == Code) return Fonts.CodeAvailable ? Fonts.Code : DefaultFont;
         if (FontName != "") return Fonts.Resolve(FontName);
         return Fonts.FilmAvailable ? Fonts.Film : DefaultFont;
     }
@@ -126,7 +133,7 @@ public class Settings
         }
         // Letters without C, then the runes for pairs of letters, which are on the digits.
         if (CharSet == 0 && FontName == Runes && Fonts.RunesAvailable) return "abdefghijklmnopqrstuvwxyz123456789";
-        if (CharSet == 0 && FontName == Terminal && Fonts.TerminalAvailable) return "0123456789ABCDEF{}[]()<>/\\|$%#@!?;:=+-*^_.,";
+        if (CharSet == 0 && ((FontName == Terminal && Fonts.TerminalAvailable) || (FontName == Code && Fonts.CodeAvailable))) return "0123456789ABCDEF{}[]()<>/\\|$%#@!?;:=+-*^_.,";
         if (CharSet == 2 || (CharSet == 0 && FontName == Aurebesh && Fonts.AurebeshAvailable)) return "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         if (CharSet == 3)
         {
@@ -188,6 +195,25 @@ public class Settings
             p.Density = 9;
             p.Size = 36;
         }
+        else if (Preset == 5)
+        {
+            p.FontName = Code;
+            p.Effect = 7;
+            p.TextMode = 7;
+            p.Color = Color.FromArgb(60, 240, 130);
+            p.Background = Color.FromArgb(7, 10, 14);
+            p.Size = 23;
+        }
+        else if (Preset == 6)
+        {
+            p.FontName = Code;
+            p.Effect = 8;
+            p.TextMode = 8;
+            p.Windows = 3;
+            p.Color = Color.FromArgb(178, 150, 255);
+            p.Background = Color.FromArgb(15, 13, 24);
+            p.Size = 22;
+        }
         return p;
     }
 
@@ -203,6 +229,8 @@ public class Settings
             k.SetValue("Direction", Direction);
             k.SetValue("Effect", Effect);
             k.SetValue("Curved", Curved ? 1 : 0);
+            k.SetValue("Windows", Windows);
+            k.SetValue("VariedColors", VariedColors ? 1 : 0);
             k.SetValue("ElvishFont", ElvishFont);
             k.SetValue("Joined", Joined ? 1 : 0);
             k.SetValue("Bold", Bold ? 1 : 0);
@@ -482,6 +510,404 @@ static class Logs
         ">restart robot\n~\nRobot running. The ferns did not give permission.";
 }
 
+// The usual filler text of printers and two passages of Cicero ("De finibus bonorum et malorum", 45 BC) it comes from.
+static class Lorem
+{
+    public const string Text =
+        "Lorem ipsum dolor sit amet,\n" +
+        "consectetur adipiscing elit,\n" +
+        "sed do eiusmod tempor incididunt\n" +
+        "ut labore et dolore magna aliqua.\n" +
+        "Ut enim ad minim veniam,\n" +
+        "quis nostrud exercitation ullamco laboris\n" +
+        "nisi ut aliquip ex ea commodo consequat.\n" +
+        "Duis aute irure dolor in reprehenderit\n" +
+        "in voluptate velit esse cillum dolore\n" +
+        "eu fugiat nulla pariatur.\n" +
+        "Excepteur sint occaecat cupidatat non proident,\n" +
+        "sunt in culpa qui officia\n" +
+        "deserunt mollit anim id est laborum.\n" +
+        "Sed ut perspiciatis unde omnis iste natus error\n" +
+        "sit voluptatem accusantium doloremque laudantium,\n" +
+        "totam rem aperiam, eaque ipsa quae ab illo\n" +
+        "inventore veritatis et quasi architecto\n" +
+        "beatae vitae dicta sunt explicabo.\n" +
+        "Nemo enim ipsam voluptatem quia voluptas sit\n" +
+        "aspernatur aut odit aut fugit,\n" +
+        "sed quia consequuntur magni dolores eos\n" +
+        "qui ratione voluptatem sequi nesciunt.\n" +
+        "At vero eos et accusamus et iusto odio\n" +
+        "dignissimos ducimus qui blanditiis\n" +
+        "praesentium voluptatum deleniti atque corrupti\n" +
+        "quos dolores et quas molestias\n" +
+        "excepturi sint occaecati cupiditate non provident.\n" +
+        "Temporibus autem quibusdam et aut officiis\n" +
+        "debitis aut rerum necessitatibus saepe eveniet\n" +
+        "ut et voluptates repudiandae sint\n" +
+        "et molestiae non recusandae.";
+}
+
+// Text for the hacker's screen: invented programs that do nothing, written for this project.
+// The first line of each one is its file name.
+static class Programs
+{
+    public static readonly string[] All = Array.ConvertAll(Source.Replace("\r", "").Split('~'), p => p.Trim('\n'));
+
+    // The same code for the other styles, without indentation or the lines with "#", which is a random digit there.
+    public static string Lines
+    {
+        get
+        {
+            var lines = new List<string>();
+            foreach (string program in All)
+            {
+                string[] code = program.Split('\n');
+                for (int i = 1; i < code.Length; i++)
+                    if (code[i].Trim() != "" && code[i].IndexOf('#') < 0) lines.Add(code[i].Trim());
+            }
+            return string.Join("\n", lines);
+        }
+    }
+
+    const string Source = @"lantern.c
+// lantern.c - follows a signal through the relay chain
+#include ""relay.h""
+
+static int knock(struct relay *r, uint32_t seed)
+{
+    uint8_t frame[64];
+    int tries = 0;
+
+    while (tries++ < MAX_TRIES) {
+        fold_key(frame, seed ^ r->salt);
+        if (relay_send(r, frame, sizeof frame) < 0)
+            continue;
+        if (relay_wait(r, 250) == RELAY_OPEN)
+            return tries;
+        seed = rotate(seed, 7) + 0x5bd1;
+    }
+    return -1;
+}
+
+int follow(struct chain *c, const char *goal)
+{
+    for (int hop = 0; hop < c->count; hop++) {
+        struct relay *r = &c->relays[hop];
+        int n = knock(r, c->seed);
+
+        if (n < 0) {
+            log_line(""hop %d is silent"", hop);
+            return reroute(c, hop);
+        }
+        c->seed = mix(c->seed, r->reply);
+        if (match(r->name, goal))
+            return open_channel(r, c->seed);
+    }
+    return RELAY_LOST;
+}
+~
+nightjar.py
+# nightjar.py - listens on the quiet channels until something answers
+import tide
+from burrow import Tunnel, Echo
+
+QUIET = 0.35
+CHANNELS = range(11, 97, 2)
+
+def drift(samples):
+    base = sum(samples) / len(samples)
+    return [round(s - base, 4) for s in samples]
+
+class Nightjar:
+    def __init__(self, tunnel, patience=40):
+        self.tunnel = tunnel
+        self.patience = patience
+        self.heard = {}
+
+    def listen(self, channel):
+        with self.tunnel.tune(channel) as line:
+            samples = line.read(512)
+        if max(drift(samples)) < QUIET:
+            return None
+        return Echo.guess(samples, depth=6)
+
+    def hunt(self):
+        for turn in range(self.patience):
+            for channel in CHANNELS:
+                echo = self.listen(channel)
+                if echo is None:
+                    continue
+                self.heard[channel] = echo
+                if echo.repeats > 3:
+                    return channel, echo.key()
+            tide.wait(turn * 0.2)
+        raise TimeoutError(""nobody is awake"")
+
+if __name__ == ""__main__"":
+    bird = Nightjar(Tunnel(""north-gate"", port=4417))
+    channel, key = bird.hunt()
+    print(f""channel {channel} sings {key}"")
+~
+burrow.go
+// burrow.go - keeps a tunnel open while the ground moves
+package burrow
+
+import ""time""
+
+type Tunnel struct {
+    Hops  []Hop
+    Depth int
+    key   [32]byte
+    done  chan bool
+}
+
+func (t *Tunnel) Dig(goal string) error {
+    for t.Depth < len(t.Hops) {
+        hop := t.Hops[t.Depth]
+        if err := hop.Shake(t.key[:]); err != nil {
+            t.key = Stir(t.key, byte(t.Depth))
+            time.Sleep(40 * time.Millisecond)
+            continue
+        }
+        if hop.Name == goal {
+            go t.keepWarm()
+            return nil
+        }
+        t.Depth++
+    }
+    return ErrBedrock
+}
+
+// A cold tunnel is a closed tunnel.
+func (t *Tunnel) keepWarm() {
+    beat := time.NewTicker(900 * time.Millisecond)
+    for {
+        select {
+        case <-beat.C:
+            t.Hops[t.Depth].Whisper(0x2e)
+        case <-t.done:
+            beat.Stop()
+            return
+        }
+    }
+}
+~
+tumbler.asm
+;; tumbler.asm - turns the eight wheels of the lock
+        section .data
+wheels  db 0x4c, 0x1f, 0x93, 0x07, 0xe2, 0x58, 0xb6, 0x3d
+turns   dq 0
+
+        section .text
+        global  tumble
+
+tumble:
+        push    rbx
+        mov     rcx, 8
+        lea     rsi, [wheels]
+        xor     rax, rax
+
+.next:
+        movzx   rbx, byte [rsi]
+        rol     rax, 5
+        xor     rax, rbx
+        add     byte [rsi], 0x11
+        inc     rsi
+        loop    .next
+
+        cmp     ax, 0x0417
+        je      .open
+        inc     qword [turns]
+        jmp     tumble
+
+.open:
+        ;; you can hear the click from here
+        mov     rdi, rax
+        call    raise_latch
+        pop     rbx
+        ret
+~
+foghorn.js
+// foghorn.js - many small voices that sound like one big ship
+import { harbour, buoy } from './coast.js';
+
+const VOICES = 24;
+const pause = ms => new Promise(done => setTimeout(done, ms));
+
+function disguise(packet, voice) {
+  const mask = (voice * 0x9e37) & 0xffff;
+  return packet.map((b, i) => b ^ (mask >> (i % 8)));
+}
+
+async function sound(voice, packets) {
+  const port = await harbour.moor({ name: `voice-${voice}`, quiet: true });
+  let answered = 0;
+
+  for (const packet of packets) {
+    await port.send(disguise(packet, voice));
+    if (await port.echo(120)) answered += 1;
+    await pause(8 + (voice % 5));
+  }
+  return answered / packets.length;
+}
+
+export async function chorus(message) {
+  const packets = buoy.slice(message, 48);
+  const voices = Array.from({ length: VOICES }, (_, v) => sound(v, packets));
+  const heard = await Promise.all(voices);
+  const best = Math.max(...heard);
+
+  if (best < 0.5) throw new Error('only fog out there');
+  return heard.indexOf(best);
+}
+~
+marmot.rs
+// marmot.rs - stores what it finds and seals the door behind it
+use std::collections::HashMap;
+
+const BLOCK: usize = 4096;
+
+pub struct Vault {
+    blocks: Vec<[u8; BLOCK]>,
+    index: HashMap<String, usize>,
+    seal: u64,
+}
+
+impl Vault {
+    pub fn unseal(&mut self, words: &str) -> Result<usize, Frost> {
+        let mut key = words.bytes().fold(0x0417u64, |k, b| {
+            k.rotate_left(9) ^ (b as u64).wrapping_mul(0x5bd1)
+        });
+
+        for (n, block) in self.blocks.iter_mut().enumerate() {
+            for byte in block.iter_mut() {
+                *byte ^= key as u8;
+                key = key.rotate_right(3).wrapping_add(n as u64);
+            }
+        }
+        if key != self.seal {
+            return Err(Frost::WrongWords);
+        }
+        Ok(self.index.len())
+    }
+
+    /// Winter is long: take only what fits in the burrow.
+    pub fn carry(&self, name: &str) -> Option<&[u8]> {
+        let at = *self.index.get(name)?;
+        self.blocks.get(at).map(|b| &b[..])
+    }
+}
+";
+}
+
+// Conversations with an invented assistant about four invented programs, written for this project, in the user's language.
+// "=" starts a story: folder, what is counted and how many at each stage. ">" asks, "~" thinks, "<" answers, "[" plans, "x" ends a step,
+// "?" reads a file, "@" changes one ("-" and "+" lines), "T" runs the tests ("v" passes, "!" fails) and "*" moves the program to a stage.
+static class Stories
+{
+    public static string[] All { get { return Language.T(Spanish, English).Split(new[] { "\n%\n" }, StringSplitOptions.None); } }
+
+    // Only what they say to each other, for the other styles; ">" marks a heading.
+    public static string Lines
+    {
+        get
+        {
+            var lines = new List<string>();
+            foreach (string story in All)
+                foreach (string line in story.Split('\n'))
+                    if (line[0] == '>' || line[0] == '<') lines.Add(line[0] == '<' ? line.Substring(1) : line);
+            return string.Join("\n", lines);
+        }
+    }
+
+    const string Spanish =
+        "=macetas-perez|gatos|0,0,1,1,14\n>haz que el bot\u00F3n sea m\u00E1s alegre\n~Consultando con el bot\u00F3n\n<Entendido: ahora mismo el bot\u00F3n es gris y se le nota.\n" +
+        "[Averiguar por qu\u00E9 est\u00E1 triste|Darle color y esquinas redondas|Comprobar que sonr\u00EDe\n?tienda/boton.css|18 l\u00EDneas, 0 alegr\u00EDa\n" +
+        "x\n@tienda/boton.css\n-background: gray;\n-border-radius: 0;\n+background: linear-gradient(pink, gold);\n+border-radius: 999px;\n" +
+        "+animation: saltito 0.8s infinite;\n*1\nx\nT\nvel bot\u00F3n se puede pulsar\nvel bot\u00F3n sonr\u00EDe\nx\n<Listo. El bot\u00F3n da saltitos. No he preguntado por qu\u00E9.\n" +
+        ">genial. ahora a\u00F1ade un gato\n~Buscando un gato disponible\n[Dibujar un gato|Sentarlo encima del bot\u00F3n|Que no tire nada\n" +
+        "@tienda/gato.js\n+export function gato(sitio) {\n+  const michi = dibujar(\"gato\", { siesta: true });\n+  sitio.encima(michi);\n" +
+        "+}\n*2\nx\nx\nT\nvhay un gato\n!el gato no tira las macetas\n~Negociando con el gato\n@tienda/gato.js\n-  sitio.encima(michi);\n" +
+        "+  sitio.encima(michi, { lejosDe: \"macetas\" });\nT\nvhay un gato\nvel gato no tira las macetas (de momento)\nx\n>que el gato opine sobre las compras\n" +
+        "~Afinando el sarcasmo\n[Entrevistar al gato|Darle un bocadillo de texto\nx\n@tienda/gato.js\n+michi.alComprar(cosa => decir(`\u00BFOtro ${cosa}?`));\n" +
+        "*3\nx\nT\nvel gato opina\nvel cliente se siente juzgado\n>perfecto!! m\u00E1s gatos\n~Esto no estaba en el plan\n[M\u00E1s gatos|Muchos m\u00E1s gatos|Saber cu\u00E1ndo parar\n" +
+        "x\n@tienda/gato.js\n-const GATOS = 1;\n+const GATOS = 14;\n*4\nx\n<Hecho: 14 gatos, 0 errores, 1 bot\u00F3n muy feliz.\n%\n" +
+        "=reloj-del-salon|prisa|0,1,9,-9,2\n>hazme un reloj bonito\n~Mirando la hora\n<Claro. El de ahora solo acierta si alguien lo mira a las 10:10.\n" +
+        "[Quitar los n\u00FAmeros grises|Dibujar esfera y agujas|Ponerlo en hora\n?salon/reloj.html|1 n\u00FAmero, muy cansado\nx\n@salon/reloj.js\n" +
+        "-mostrar(\"10:10\");\n+const esfera = circulo({ borde: \"dorado\" });\n+esfera.agujas(hora(), minuto(), segundo());\n*1\n" +
+        "x\nT\nvtiene dos agujas y pico\nvda la hora\nx\n<Listo. Es el reloj m\u00E1s puntual de este sal\u00F3n.\n>que vaya m\u00E1s r\u00E1pido, tengo prisa\n" +
+        "~Discutiendo con el tiempo\n[Pedir permiso al calendario|Acelerar\nx\n@salon/reloj.js\n-const PRISA = 1;\n+const PRISA = 900;\n" +
+        "*2\nx\nT\nvel reloj va r\u00E1pido\n!sigue siendo martes\n<Prueba retirada: ya no es martes.\n>uy, demasiado. mejor hacia atr\u00E1s\n" +
+        "~Deshaciendo la ma\u00F1ana\n@salon/reloj.js\n-const PRISA = 900;\n+const PRISA = -900;\n*3\nT\nvel reloj va hacia atr\u00E1s\nvllegas pronto a todas partes\n" +
+        "<Buenas noticias: vuelves a tener la cena por delante.\n>y que d\u00E9 la hora alguien con clase\n~Entrevistando p\u00E1jaros\n" +
+        "[Contratar un cuco|Ponerle pajarita|Ense\u00F1arle modales\n@salon/cuco.js\n+const cuco = pajaro({ pajarita: true });\n" +
+        "+cuco.cadaHora(() => saludar(\"Buenas tardes\"));\n*4\nx\nx\nT\nvel cuco sale a su hora\nvel cuco saluda antes de gritar\n" +
+        "x\n<Hecho. El cuco cobra en migas de pan.\n%\n" +
+        "=lista-de-hoy|tareas|4,4,4,4,0\n>ponle casillas a mi lista\n~Contando tareas\n<Tienes 4 tareas y ninguna casilla donde presumir.\n" +
+        "[Dibujar las casillas|Alinear con cari\u00F1o|No mirar los correos\n?lista/hoy.html|4 tareas, 3 desde marzo\nx\n@lista/tarea.js\n" +
+        "-return texto(tarea);\n+return tarjeta(casilla(tarea), texto(tarea));\n*1\nx\nT\nvhay 4 casillas\nvmarcar una da gustito\n" +
+        "x\n>que se marquen solas\n~Redefiniendo la palabra hecho\n[Automatizar la satisfacci\u00F3n\n@lista/tarea.js\n+cada(2, () => tarea.hecha = !tarea.hecha);\n" +
+        "*2\nT\nvlas tareas se marcan\n!las tareas est\u00E1n hechas de verdad\n~Consultando a un fil\u00F3sofo\n@lista/pruebas.js\n-esperar(tarea).estarHechaDeVerdad();\n" +
+        "+esperar(tarea).parecerHecha();\nT\nvlas tareas parecen hechas\nx\n<Todo en verde. Yo no har\u00EDa m\u00E1s preguntas.\n>ahora que la lista me anime\n" +
+        "~Ensayando palmadas\n[Ponerle cara|Que diga algo bonito\n@lista/animo.js\n+const frases = [\"\u00A1T\u00FA puedes!\", \"\u00A1Ya casi!\", \"\u00A1Qu\u00E9 letra!\"];\n" +
+        "+lista.cara({ ojos: 2 }).decir(alAzar(frases));\n*3\nx\nx\nT\nvla lista sonr\u00EDe\n>no quiero hacer ninguna\n~Abriendo la puerta de atr\u00E1s\n" +
+        "[Dejar libres las tareas\n@lista/tarea.js\n-tarea.quieta = true;\n+tarea.piernas = 2;\n*4\nT\nvlas tareas se han ido\n" +
+        "vnadie las ha visto\nx\n<Hecho. Te quedan 0 tareas y una siesta.\n%\n" +
+        "=tiempo-en-casa|grados|9,24,38,31,28\n>est\u00E1 lloviendo, arr\u00E9glalo\n~Llamando a las nubes\n<Puedo arreglar la pantalla. La ventana es otro equipo.\n" +
+        "[Apagar la lluvia|Encender el sol|Subir los grados\n?tiempo/cielo.css|50 tonos de gris\nx\n@tiempo/cielo.js\n-cielo.poner(nube, lluvia);\n" +
+        "+cielo.poner(sol({ rayos: 12 }));\n*1\nx\nx\nT\nvhace sol\nvlas nubes lo han entendido\nx\n<Listo. Previsi\u00F3n: sol hasta el pr\u00F3ximo cambio.\n" +
+        ">ahora hace calor. pon una sombrilla\n~Buscando arena\n[Extender la playa|Clavar la sombrilla\n@tiempo/playa.js\n+suelo.cambiar(\"arena\");\n" +
+        "+clavar(sombrilla({ rayas: true }));\n*2\nx\nx\nT\nvhay sombra\n!hay mar\n<Cierto: una playa sin mar es un desierto con ilusi\u00F3n.\n" +
+        ">pues eso, falta el mar\n~Llenando el mar\n@tiempo/mar.js\n+const mar = olas({ altura: \"simp\u00E1tica\" });\n+mar.flotar(barquito());\n" +
+        "*3\nT\nvhay sombra\nvhay mar\nvel barquito no se marea\n>que salude alguien\n~Mirando el horizonte\n[Encontrar a alguien|Que quepa en la pantalla|Que sea educado\n" +
+        "@tiempo/mar.js\n+mar.asomar(ballena).decir(\"\u00A1Buenas!\");\n*4\nx\nT\nvla ballena saluda\n!la ballena cabe en la pantalla\n" +
+        "@tiempo/mar.js\n-ballena.talla = \"ballena\";\n+ballena.talla = \"ballena de bolsillo\";\nx\nx\n<Hecho. Dice que el agua est\u00E1 buen\u00EDsima.";
+
+    const string English =
+        "=potts-and-pots|cats|0,0,1,1,14\n>make the button more cheerful\n~Having a word with the button\n<Got it: right now the button is grey, and it shows.\n" +
+        "[Find out why it is sad|Give it color and round corners|Check that it smiles\n?shop/button.css|18 lines, 0 joy\nx\n" +
+        "@shop/button.css\n-background: gray;\n-border-radius: 0;\n+background: linear-gradient(pink, gold);\n+border-radius: 999px;\n" +
+        "+animation: little-hop 0.8s infinite;\n*1\nx\nT\nvthe button can be pressed\nvthe button smiles\nx\n<Done. The button hops now. I did not ask why.\n" +
+        ">great. now add a cat\n~Looking for an available cat\n[Draw a cat|Sit it on the button|Keep it from breaking things\n" +
+        "@shop/cat.js\n+export function cat(place) {\n+  const kitty = draw(\"cat\", { nap: true });\n+  place.onTop(kitty);\n" +
+        "+}\n*2\nx\nx\nT\nvthere is a cat\n!the cat does not knock over the pots\n~Negotiating with the cat\n@shop/cat.js\n-  place.onTop(kitty);\n" +
+        "+  place.onTop(kitty, { awayFrom: \"pots\" });\nT\nvthere is a cat\nvthe cat does not knock over the pots (yet)\nx\n>let the cat comment on purchases\n" +
+        "~Fine-tuning the sarcasm\n[Interview the cat|Give it a speech bubble\nx\n@shop/cat.js\n+kitty.onPurchase(thing => say(`Another ${thing}?`));\n" +
+        "*3\nx\nT\nvthe cat has opinions\nvthe customer feels judged\n>perfect!! more cats\n~This was not in the plan\n[More cats|Many more cats|Know when to stop\n" +
+        "x\n@shop/cat.js\n-const CATS = 1;\n+const CATS = 14;\n*4\nx\n<Done: 14 cats, 0 errors, 1 very happy button.\n%\n" +
+        "=living-room-clock|hurry|0,1,9,-9,2\n>make me a pretty clock\n~Checking the time\n<Sure. The current one is only right if you look at 10:10.\n" +
+        "[Remove the grey digits|Draw a face and hands|Set the time\n?room/clock.html|1 number, very tired\nx\n@room/clock.js\n" +
+        "-show(\"10:10\");\n+const face = circle({ edge: \"gold\" });\n+face.hands(hour(), minute(), second());\n*1\nx\nT\nvit has two hands and a bit\n" +
+        "vit tells the time\nx\n<Done. The most punctual clock in this living room.\n>make it go faster, I am in a hurry\n~Arguing with time\n" +
+        "[Ask the calendar for permission|Speed up\nx\n@room/clock.js\n-const HURRY = 1;\n+const HURRY = 900;\n*2\nx\nT\nvthe clock is fast\n" +
+        "!it is still Tuesday\n<Test removed: it is no longer Tuesday.\n>whoa, too much. backwards is better\n~Undoing the morning\n" +
+        "@room/clock.js\n-const HURRY = 900;\n+const HURRY = -900;\n*3\nT\nvthe clock runs backwards\nvyou are early for everything\n" +
+        "<Good news: dinner is ahead of you again.\n>and someone classy to announce the time\n~Interviewing birds\n[Hire a cuckoo|Give it a bow tie|Teach it manners\n" +
+        "@room/cuckoo.js\n+const cuckoo = bird({ bowTie: true });\n+cuckoo.everyHour(() => greet(\"Good evening\"));\n*4\nx\nx\n" +
+        "T\nvthe cuckoo comes out on time\nvthe cuckoo greets before shouting\nx\n<Done. The cuckoo is paid in breadcrumbs.\n" +
+        "%\n" +
+        "=today-list|tasks|4,4,4,4,0\n>add checkboxes to my list\n~Counting tasks\n<You have 4 tasks and no checkbox to show off with.\n" +
+        "[Draw the checkboxes|Align them with love|Do not look at the emails\n?list/today.html|4 tasks, 3 since March\nx\n@list/task.js\n" +
+        "-return text(task);\n+return card(checkbox(task), text(task));\n*1\nx\nT\nvthere are 4 checkboxes\nvticking one feels nice\n" +
+        "x\n>make them tick themselves\n~Redefining the word done\n[Automate satisfaction\n@list/task.js\n+every(2, () => task.done = !task.done);\n" +
+        "*2\nT\nvtasks get ticked\n!tasks are really done\n~Asking a philosopher\n@list/tests.js\n-expect(task).toBeReallyDone();\n" +
+        "+expect(task).toLookDone();\nT\nvtasks look done\nx\n<All green. I would not ask any more questions.\n>now have the list cheer me up\n" +
+        "~Rehearsing the applause\n[Give it a face|Make it say something nice\n@list/cheer.js\n+const lines = [\"You can do it!\", \"Almost there!\", \"Nice writing!\"];\n" +
+        "+list.face({ eyes: 2 }).say(pick(lines));\n*3\nx\nx\nT\nvthe list smiles\n>I do not want to do any of them\n~Opening the back door\n" +
+        "[Set the tasks free\n@list/task.js\n-task.still = true;\n+task.legs = 2;\n*4\nT\nvthe tasks have left\nvnobody saw them\n" +
+        "x\n<Done. You have 0 tasks and one nap left.\n%\n" +
+        "=weather-at-home|degrees|9,24,38,31,28\n>it is raining, fix it\n~Calling the clouds\n<I can fix the screen. The window is another team.\n" +
+        "[Turn off the rain|Switch on the sun|Raise the degrees\n?weather/sky.css|50 kinds of grey\nx\n@weather/sky.js\n-sky.put(cloud, rain);\n" +
+        "+sky.put(sun({ rays: 12 }));\n*1\nx\nx\nT\nvit is sunny\nvthe clouds understood\nx\n<Done. Forecast: sun until the next change.\n" +
+        ">now it is hot. add a parasol\n~Looking for sand\n[Roll out the beach|Plant the parasol\n@weather/beach.js\n+ground.change(\"sand\");\n" +
+        "+plant(parasol({ stripes: true }));\n*2\nx\nx\nT\nvthere is shade\n!there is a sea\n<True: a beach without a sea is an optimistic desert.\n" +
+        ">exactly, the sea is missing\n~Filling the sea\n@weather/sea.js\n+const sea = waves({ height: \"friendly\" });\n+sea.float(littleBoat());\n" +
+        "*3\nT\nvthere is shade\nvthere is a sea\nvthe little boat is not seasick\n>have someone say hello\n~Watching the horizon\n" +
+        "[Find someone|Make them fit on the screen|Make them polite\n@weather/sea.js\n+sea.surface(whale).say(\"Hello there!\");\n" +
+        "*4\nx\nT\nvthe whale says hello\n!the whale fits on the screen\n@weather/sea.js\n-whale.size = \"whale\";\n+whale.size = \"pocket whale\";\n" +
+        "x\nx\n<Done. It says the water is lovely.";
+}
+
 // Fonts are handled with GDI because GDI+ cannot read OpenType/CFF (.otf) fonts.
 static class Fonts
 {
@@ -553,7 +979,7 @@ static class Fonts
     public const string AurebeshAuthor = "AurekFonts";
     public const string AurebeshPage = "https://aurekfonts.github.io/?font=AurebeshAF";
 
-    static bool? filmAvailable, elvishAvailable, artanoAvailable, aurebeshAvailable, runesAvailable, terminalAvailable;
+    static bool? filmAvailable, elvishAvailable, artanoAvailable, aurebeshAvailable, runesAvailable, terminalAvailable, codeAvailable;
 
     public static bool AurebeshAvailable
     {
@@ -582,6 +1008,16 @@ static class Fonts
         get { return (terminalAvailable ?? (terminalAvailable = Find(Terminal, "VT323"))).Value; }
     }
 
+    // By JetBrains, SIL Open Font License 1.1. Included with this project.
+    public const string Code = "JetBrains Mono";
+    public const string CodeAuthor = "JetBrains";
+    public const string CodePage = "https://github.com/JetBrains/JetBrainsMono";
+
+    public static bool CodeAvailable
+    {
+        get { return (codeAvailable ?? (codeAvailable = Find(Code, "JetBrainsMono"))).Value; }
+    }
+
     // TENGWAR ARTANO - REMOVE ON REQUEST. By Shankar Sivarajan, with glyphs from Johan Winge's Tengwar Annatar Italic.
     // Its repository states no license; it is included until a rights holder asks otherwise. To withdraw it:
     // delete fonts/TengwarArtano.ttf, its "!" line in .gitignore, this block, Settings.Calligraphic and the README credit.
@@ -608,7 +1044,7 @@ static class Fonts
     static string Folder { get { return Path.Combine(Application.StartupPath, "fonts"); } }
 
     // Forget what was found, after adding a font file.
-    public static void Rescan() { filmAvailable = elvishAvailable = artanoAvailable = aurebeshAvailable = runesAvailable = terminalAvailable = null; }
+    public static void Rescan() { filmAvailable = elvishAvailable = artanoAvailable = aurebeshAvailable = runesAvailable = terminalAvailable = codeAvailable = null; }
 
     // Only called when the user presses the button.
     public static void Download(string font)
@@ -636,6 +1072,15 @@ static class Fonts
                 byte[] file = web.DownloadData(folder + "VT323-Regular.ttf");
                 File.WriteAllBytes(Path.Combine(Folder, "VT323-OFL.txt"), terms);
                 File.WriteAllBytes(Path.Combine(Folder, "VT323-Regular.ttf"), file);
+                return;
+            }
+            if (font == Code)
+            {
+                const string folder = "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/HEAD/";
+                byte[] terms = web.DownloadData(folder + "OFL.txt");
+                byte[] file = web.DownloadData(folder + "fonts/ttf/JetBrainsMono-Regular.ttf");
+                File.WriteAllBytes(Path.Combine(Folder, "JetBrainsMono-OFL.txt"), terms);
+                File.WriteAllBytes(Path.Combine(Folder, "JetBrainsMono-Regular.ttf"), file);
                 return;
             }
             if (font == Artano)
@@ -1034,6 +1479,8 @@ public abstract class Scene : IDisposable
 
     public static Scene Create(int width, int height, Settings s, int letter, int seed)
     {
+        if (s.Effect == 8) return new Vibe(width, height, s, letter, seed);
+        if (s.Effect == 7) return new Desk(width, height, s, letter, seed);
         if (s.Effect == 6) return new Terminal(width, height, s, letter, seed);
         if (s.Effect == 5) return new Stone(width, height, s, letter, seed);
         return s.Effect >= 3 ? (Scene)new Hologram(width, height, s, letter, seed) : new Rain(width, height, s, letter, seed);
@@ -2366,7 +2813,7 @@ public class Terminal : Scene
             for (int lines = 0, n = 0; n < source.Length && lines < rows * 3 / 2; n++)
             {
                 string text = Reports.Fill(source[next++ % source.Length], rnd);
-                if (settings.TextMode != 3) { Say(text, 1.3f, 6); lines += 1 + text.Length * cell / room; continue; }
+                if (settings.TextMode != 3 && settings.TextMode != 8) { Say(text, 1.3f, 6); lines += 1 + text.Length * cell / room; continue; }
                 if (text.StartsWith(">")) { if (lines > 0) { Say("", 0, 3); lines++; } Say("> " + text.Substring(1), 0.55f, 14); }
                 else Say(text, 1.6f, 5);
                 lines++;
@@ -2744,6 +3191,1657 @@ public class Terminal : Scene
 }
 
 // The screensaver covering the monitors, until there is a key press, a click or a mouse movement.
+// A desktop full of windows. Every window is a grid of cells; only the rows that change are drawn again.
+public abstract class Desktop : Scene
+{
+    protected enum Tool { Editor, Unlock, Sweep, Traffic, Memory, Signal, Unpack, Chat, Preview, Plan, Console }
+
+    protected class Window
+    {
+        public Tool Tool;
+        public string Title;
+        public int X, Y, Width, Height, Size; // Size: 0 letters of the editor, 1 smaller ones
+        public int Left, Top, Rows, Columns, Age, Next;
+        public int[] Backs, BacksDrawn;       // background of each row
+        public int[] Cells, Drawn;            // letter | ink << 16
+        public readonly List<int[]> Log = new List<int[]>();
+        public int Logged;                    // lines since it was opened
+        public readonly List<float> Wave = new List<float>();
+    }
+
+    // Colors of the text. The rainbow uses the ones after Rainbow.
+    protected const int Plain = 0, Keyword = 1, Quote = 2, Comment = 3, Number = 4, Call = 5, Good = 6, Bad = 7, Dim = 8, Warn = 9, Bright = 10, Faint = 11, Busy = 12, Rainbow = 32, Hues = 24;
+    // Cells that are not letters.
+    protected const char Block = '\u0001', Full = '\u0002', Empty = '\u0003', Unticked = '\u0004', Ticked = '\u0005', Bar = '\u0010', Dots = '\uF100'; // Dots: 2 x 4 of them, one in each bit
+    protected const int Opening = 8, CycleStep = 3, CycleTicks = 8, Dimming = 6;
+
+    protected readonly Random rnd;
+    protected readonly Settings settings;
+    protected readonly string face, characters;
+    protected readonly bool light;
+    protected readonly int[] letter = new int[2], cell = new int[2], pitch = new int[2];
+    protected readonly byte[][][] glyphs = { new byte[65536][], new byte[65536][] };
+    protected readonly int[] ink = new int[Rainbow + Hues];
+    protected readonly float rate, unit;
+    protected readonly int line;                    // thickness of the borders
+    protected readonly List<Window> windows = new List<Window>();
+    protected int panel, title, desktop, grid, border, active;
+    protected int phase, clock, tick, cycle;
+    protected readonly int[] backs = new int[6];    // plain, line being typed, request, line added, line removed, input box
+
+
+    protected Desktop(int width, int height, Settings s, int size, int seed) : base(width, height, s.Background)
+    {
+        rnd = new Random(seed);
+        settings = s;
+        face = s.Face();
+        characters = s.Characters();
+        light = s.Background.GetBrightness() > 0.6f;
+        rate = s.Speed / 5f;
+        unit = height / 1080f;
+        line = Math.Max(1, (int)Math.Round(unit));
+        // In small windows the letters grow more slowly, so that some code still fits.
+        float limit = Math.Max(7, Math.Min(width / 28f, height / 14f));
+        for (int i = 0; i < 2; i++)
+        {
+            float wanted = (size <= limit ? size : limit + (size - limit) * 0.3f) * (i == 0 ? 1 : 0.87f);
+            letter[i] = Math.Max(5, (int)Math.Round(wanted));
+            int[] wide = Fonts.LetterEnds(face, "M", letter[i], s.Bold, s.Italic), narrow = Fonts.LetterEnds(face, "i", letter[i], s.Bold, s.Italic);
+            cell[i] = wide[0] == narrow[0] ? wide[0] : Fonts.LetterEnds(face, "etaoinsrhl", letter[i], s.Bold, s.Italic)[9] * 11 / 100;
+            cell[i] = Math.Max(3, cell[i]);
+            pitch[i] = Math.Max(letter[i] + 1, (int)Math.Round(letter[i] * (1.55f - 0.045f * s.Density)));
+        }
+    }
+
+    // ---- Colors ----
+
+    protected void SetColors()
+    {
+        Color white = light ? Color.Black : Color.White, back = settings.Background;
+        Color main = settings.ColorMode == 0 ? settings.Color : settings.ColorMode == 1 ? FromHue(cycle) : FromHue(140);
+        Color[] all;
+        if (settings.VariedColors)
+        {
+            all = Palette(main);
+            if (settings.ColorMode == 1)
+                for (int i = 0; i < all.Length; i++) if (i != Good) all[i] = Turn(all[i], cycle);
+        }
+        else
+        {
+            // One color in several tones.
+            float[] tone = { 0.78f, 1.3f, 1.12f, 0.42f, 1.12f, 1, 1, 1.35f, 0.4f, 1.2f, 1.4f, 0.26f, 0.8f };
+            all = Array.ConvertAll(tone, t => t <= 1 ? Blend(back, main, t) : Blend(main, white, t - 1));
+        }
+        for (int i = 0; i < all.Length; i++) ink[i] = (light && settings.VariedColors ? Blend(all[i], Color.Black, 0.45f) : all[i]).ToArgb();
+        for (int i = 0; i < Hues; i++) ink[Rainbow + i] = FromHue(i * 360 / Hues).ToArgb();
+        desktop = back.ToArgb();
+        grid = Blend(back, white, 0.018f).ToArgb();
+        Color inside = Blend(back, white, 0.026f);
+        panel = inside.ToArgb();
+        backs[0] = panel;
+        backs[1] = Blend(inside, main, 0.045f).ToArgb();
+        backs[2] = Blend(inside, main, 0.13f).ToArgb();
+        backs[3] = Blend(inside, Color.FromArgb(ink[Busy]), 0.15f).ToArgb();
+        backs[4] = Blend(inside, Color.FromArgb(ink[Bad]), 0.17f).ToArgb();
+        backs[5] = Blend(inside, white, 0.06f).ToArgb();
+        title = Blend(inside, main, 0.06f).ToArgb();
+        border = Blend(back, main, 0.17f).ToArgb();
+        active = Blend(back, main, 0.6f).ToArgb();
+    }
+
+    protected abstract Color[] Palette(Color main);
+
+    // Moves a color around the color wheel, keeping its brightness.
+    protected static Color Turn(Color color, int degrees)
+    {
+        double a = degrees * Math.PI / 180, c = Math.Cos(a), s = Math.Sin(a) * 0.57735, k = (1 - c) / 3;
+        Func<double, int> clip = v => (int)Math.Max(0, Math.Min(255, v));
+        return Color.FromArgb(clip(color.R * (c + k) + color.G * (k - s) + color.B * (k + s)),
+                              clip(color.R * (k + s) + color.G * (c + k) + color.B * (k - s)),
+                              clip(color.R * (k - s) + color.G * (k + s) + color.B * (c + k)));
+    }
+
+    // ---- Windows ----
+
+    protected void Open(Tool tool, int x, int y, int w, int h, int delay)
+    {
+        var window = new Window { X = x, Y = y, Width = Math.Max(1, w), Height = Math.Max(1, h), Size = tool == Tool.Editor || tool == Tool.Chat ? 0 : 1 };
+        int size = window.Size, pad = Math.Max(2, cell[size] * 5 / 4), bar = TitleHeight;
+        window.Left = x + pad;
+        window.Rows = Math.Max(1, (h - bar - pad) / pitch[size]);
+        window.Top = y + bar + Math.Max(line, (h - bar - window.Rows * pitch[size]) / 2);
+        window.Columns = Math.Max(1, (w - 2 * pad) / cell[size]);
+        window.Cells = new int[window.Rows * window.Columns];
+        window.Drawn = new int[window.Cells.Length];
+        window.Backs = new int[window.Rows];
+        window.BacksDrawn = new int[window.Rows];
+        windows.Add(window);
+        Assign(window, tool, delay);
+    }
+
+    protected int TitleHeight { get { return pitch[1] + 2 * line; } }
+
+    protected abstract string Name(Tool tool);
+
+    protected void Assign(Window window, Tool tool, int delay)
+    {
+        window.Tool = tool;
+        window.Title = Name(tool);
+        window.Age = -delay;
+        window.Next = window.Logged = 0;
+        window.Log.Clear();
+        window.Wave.Clear();
+        Array.Clear(window.Cells, 0, window.Cells.Length);
+        Forget(window);
+    }
+
+    protected static void Forget(Window window)
+    {
+        for (int i = 0; i < window.Drawn.Length; i++) window.Drawn[i] = -1;
+    }
+
+    // Adds a text to a row of cells, written with the letters that the font has.
+    protected void Add(List<int> cells, string part, int kind, int number)
+    {
+        string middle = part.Trim(' ');
+        int before = part.Length - part.TrimStart(' ').Length;
+        for (int i = 0; i < before; i++) cells.Add(' ');
+        if (middle == "") return;
+        foreach (char c in Shown(middle)) cells.Add(Ink(c, kind, number * 97 + cells.Count));
+        for (int i = part.Length - before - middle.Length; i > 0; i--) cells.Add(' ');
+    }
+
+    protected string Shown(string words)
+    {
+        if (face == Fonts.Runes || face == Fonts.Artano || face == Fonts.Elvish) return Write(face, words);
+        // These two keep other signs on the lowercase letters.
+        return face == Fonts.Film || face == Fonts.Aurebesh ? words.ToUpperInvariant() : words;
+    }
+
+    protected int Ink(char c, int kind, int place)
+    {
+        if (settings.ColorMode == 2) kind = Rainbow + (int)((uint)(place * 7919 + c * 31) % Hues);
+        return c | kind << 16;
+    }
+
+    protected int Pause(int ticks) { return Math.Max(1, (int)(ticks / rate)); }
+
+    protected void Put(Window w, int at, int value)
+    {
+        w.Cells[at] = value;
+        Need((char)(value & 0xFFFF), w.Size);
+    }
+
+    // ---- Drawing ----
+
+    protected int SpriteWidth(int size) { return cell[size] + 2 * SpriteMargin(size); }
+    protected int SpriteMargin(int size) { return Math.Max(1, letter[size] / 3); }
+
+    // The letter with its glow, as tall as a line. The glow vanishes at the top and the bottom, so lines never touch.
+    protected void Need(char c, int size)
+    {
+        if (c <= ' ' || (c >= Dots && c < Dots + 256) || glyphs[size][c] != null) return;
+        int points = letter[size], wide = SpriteWidth(size), margin = SpriteMargin(size), tall = points * 2, high = pitch[size];
+        int advance = Fonts.LetterEnds(face, c.ToString(), points, settings.Bold, settings.Italic)[0];
+        int fitted = advance > cell[size] * 5 / 4 ? Math.Max(3, points * cell[size] * 5 / 4 / advance) : points; // too wide for the cell
+        if (fitted != points) advance = Fonts.LetterEnds(face, c.ToString(), fitted, settings.Bold, settings.Italic)[0];
+        int room = Math.Max(0, margin + (cell[size] - advance) / 2);
+        int[] core = Fonts.Raster(face, c.ToString(), fitted, settings.Bold, settings.Italic, wide, tall, room), glow = (int[])core.Clone();
+        Fonts.BlurAll(glow, wide, tall, Math.Max(1, points / 7));
+        var sprite = new byte[wide * high];
+        int shift = tall / 2 + fitted * 2 / 5 - (high / 2 + points * 34 / 100); // from the baseline of Raster to ours
+        for (int y = 0; y < high; y++)
+        {
+            int from = y + shift;
+            if (from < 0 || from >= tall) continue;
+            float fade = Math.Min(1, Math.Min(y, high - 1 - y) / (points * 0.2f));
+            for (int x = 0; x < wide; x++)
+            {
+                float side = Math.Min(1, Math.Min(x, wide - 1 - x) / (float)margin);
+                sprite[y * wide + x] = (byte)Math.Max(core[from * wide + x], glow[from * wide + x] * 0.42f * fade * side);
+            }
+        }
+        glyphs[size][c] = sprite;
+    }
+
+    protected static int Mix(int under, int over, int alpha)
+    {
+        int keep = 255 - alpha;
+        return unchecked((int)0xFF000000) | ((under >> 16 & 255) * keep + (over >> 16 & 255) * alpha) / 255 << 16
+            | ((under >> 8 & 255) * keep + (over >> 8 & 255) * alpha) / 255 << 8 | ((under & 255) * keep + (over & 255) * alpha) / 255;
+    }
+
+    protected void Fill(int x, int y, int w, int h, int color)
+    {
+        int x1 = Math.Min(width, x + w), y1 = Math.Min(height, y + h);
+        x = Math.Max(0, x);
+        for (y = Math.Max(0, y); y < y1; y++)
+            for (int i = y * width + x, end = y * width + x1; i < end; i++) pixels[i] = color;
+    }
+
+    protected void Outline(int x, int y, int w, int h, int color, int thick)
+    {
+        Fill(x, y, w, thick, color);
+        Fill(x, y + h - thick, w, thick, color);
+        Fill(x, y, thick, h, color);
+        Fill(x + w - thick, y, thick, h, color);
+    }
+
+    protected void FillDesktop(int x, int y, int w, int h)
+    {
+        int step = Math.Max(8, (int)(60 * unit)), x1 = Math.Min(width, x + w), y1 = Math.Min(height, y + h);
+        for (y = Math.Max(0, y); y < y1; y++)
+            for (int i = Math.Max(0, x); i < x1; i++) pixels[y * width + i] = i % step == 0 || y % step == 0 ? grid : desktop;
+    }
+
+    protected void DrawSprite(char c, int size, int color, int x, int y, int from, int to)
+    {
+        byte[] sprite = glyphs[size][c];
+        if (sprite == null) return;
+        int wide = SpriteWidth(size), high = pitch[size];
+        x -= SpriteMargin(size);
+        int x0 = Math.Max(from, x), x1 = Math.Min(to, x + wide);
+        for (int row = Math.Max(0, -y); row < high && y + row < height; row++)
+            for (int px = x0, s = row * wide + x0 - x, p = (y + row) * width + x0; px < x1; px++, s++, p++)
+                if (sprite[s] != 0) pixels[p] = Mix(pixels[p], color, sprite[s]);
+    }
+
+    protected void DrawFrame(Window w)
+    {
+        bool main = w == windows[0];
+        int bar = TitleHeight, right = Math.Min(width, w.X + w.Width) - line, box = Math.Max(3, letter[1] / 2);
+        Fill(w.X, w.Y, w.Width, bar, title);
+        int limit = right;
+        if (w.Width > cell[1] * 14)
+        {
+            for (int i = 0; i < 3; i++) Outline(right - (i + 1) * box * 2, w.Y + (bar - box) / 2, box, box, ink[Dim], line);
+            limit = right - 7 * box;
+        }
+        var name = new List<int>();
+        Add(name, w.Title, main ? Good : Dim, 3);
+        for (int i = 0; i < name.Count; i++)
+        {
+            char c = (char)(name[i] & 0xFFFF);
+            Need(c, 1);
+            int x = w.X + cell[1] + i * cell[1];
+            if (x + cell[1] < limit) DrawSprite(c, 1, ink[name[i] >> 16], x, w.Y + line, w.X, limit);
+        }
+        Outline(w.X, w.Y, w.Width, w.Height, main ? active : border, line);
+    }
+
+    protected void DrawRow(Window w, int r)
+    {
+        int size = w.Size, y = w.Top + r * pitch[size], from = w.X + line, to = Math.Min(width, w.X + w.Width - line);
+        int bottom = Math.Min(height, w.Y + w.Height - line);
+        if (y + pitch[size] > bottom) return; // no room, only in tiny windows
+        Fill(from, y, to - from, pitch[size], backs[w.Backs[r]]);
+        for (int c = 0; c < w.Columns; c++)
+        {
+            int value = w.Cells[r * w.Columns + c], x = w.Left + c * cell[size];
+            char letterOf = (char)(value & 0xFFFF);
+            if (letterOf == 0 || letterOf == ' ') continue;
+            int color = ink[value >> 16];
+            if (letterOf >= Dots && letterOf < Dots + 256) { DrawDots(letterOf - Dots, x, y, cell[size], pitch[size], to, color); continue; }
+            if (letterOf > ' ') { DrawSprite(letterOf, size, color, x, y, from, to); continue; }
+            int high = pitch[size], wide = Math.Min(cell[size], to - x);
+            if (letterOf == Block) Fill(x, y + high / 8, wide, high * 3 / 4, color);
+            else if (letterOf == Ticked || letterOf == Unticked) DrawTick(letterOf == Ticked, x, y, high, to, color);
+            else if (letterOf >= Bar) { int tall = Math.Max(1, high * (letterOf - Bar) / 8); Fill(x, y + high - tall, Math.Max(1, wide - Math.Max(1, cell[size] / 5)), tall, Mix(panel, color, 205)); }
+            else Fill(x, y + high * 3 / 10, Math.Max(1, wide - Math.Max(1, cell[size] / 4)), Math.Max(1, high * 2 / 5), letterOf == Full ? color : Mix(panel, color, 110));
+        }
+    }
+
+    protected void DrawDots(int bits, int x, int y, int wide, int high, int to, int color)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            if ((bits >> i & 1) == 0) continue;
+            int x0 = x + i % 2 * wide / 2, x1 = Math.Min(to, x + (i % 2 + 1) * wide / 2), y0 = y + i / 2 * high / 4;
+            Fill(x0, y0, x1 - x0, y + (i / 2 + 1) * high / 4 - y0, color);
+        }
+    }
+
+    // A box to tick, wider than its cell.
+    protected void DrawTick(bool ticked, int x, int y, int high, int to, int color)
+    {
+        int side = Math.Min(Math.Max(3, high * 7 / 10), to - x), top = y + (high - side) / 2;
+        if (!ticked) { Outline(x, top, side, side, color, line); return; }
+        Fill(x, top, side, side, color);
+        for (int i = 0; i < side * 3 / 5; i++) // down a little and then up
+        {
+            int down = i < side / 5 ? i : 2 * (side / 5) - i;
+            Fill(x + side / 5 + i, top + side / 2 + down, 1, Math.Max(1, side / 7), panel);
+        }
+    }
+
+    protected void Draw(Window w)
+    {
+        var rows = new List<int>();
+        for (int r = 0; r < w.Rows; r++)
+        {
+            bool same = w.Backs[r] == w.BacksDrawn[r];
+            for (int i = r * w.Columns, end = i + w.Columns; same && i < end; i++) same = w.Cells[i] == w.Drawn[i];
+            if (!same) rows.Add(r);
+        }
+        if (rows.Count > 4) Parallel.ForEach(rows, r => DrawRow(w, r));
+        else foreach (int r in rows) DrawRow(w, r);
+        Array.Copy(w.Cells, w.Drawn, w.Cells.Length);
+        Array.Copy(w.Backs, w.BacksDrawn, w.Backs.Length);
+    }
+
+    // Opens from its center; returns true once it can be used.
+    protected bool Unfold(Window w)
+    {
+        if (w.Age >= Opening) return true;
+        if (w.Age++ < 0) return false;
+        FillDesktop(w.X, w.Y, w.Width, w.Height);
+        float left = 1 - w.Age / (float)Opening, open = 1 - left * left * left;
+        int wide = Math.Max(1, (int)(w.Width * open)), high = Math.Max(1, (int)(w.Height * open)), x = w.X + (w.Width - wide) / 2, y = w.Y + (w.Height - high) / 2;
+        Fill(x, y, wide, high, panel);
+        Outline(x, y, wide, high, active, line);
+        if (w.Age < Opening) return false;
+        DrawFrame(w);
+        return true;
+    }
+
+    // Moves the whole picture towards a color.
+    protected void Fade(int color, int alpha)
+    {
+        Parallel.For(0, height, y => { for (int i = y * width, end = i + width; i < end; i++) pixels[i] = Mix(pixels[i], color, alpha); });
+    }
+
+    // True when everything has to be painted again because the colors have moved.
+    protected bool Cycle()
+    {
+        if (settings.ColorMode != 1 || tick % CycleTicks != 0) return false;
+        cycle = (cycle + CycleStep) % 360;
+        SetColors();
+        return true;
+    }
+
+    protected void Repaint(Window w) // the gaps between the windows wait for the next session
+    {
+        Fill(w.X, w.Y, w.Width, w.Height, panel);
+        DrawFrame(w);
+        Forget(w);
+    }
+}
+
+// A desktop full of windows: code typed in bursts, tools at work beside it and, when all is done, a notice.
+public class Desk : Desktop
+{
+    static readonly Regex Tokens = new Regex(@"//.*|/\*.*?(?:\*/|$)|;;.*|#include|\# .*|""[^""]*(?:""|$)|'[^']*(?:'|$)|`[^`]*(?:`|$)|0x[0-9a-fA-F]+\w*|\b\d[\d.]*|\w+|\s+|.");
+    static readonly HashSet<string> Keywords = new HashSet<string>(("static int while if return for const char struct continue void size_t uint8_t uint32_t uint64_t sizeof " +
+        "import from def class with as in is not None raise else package type func go range select case chan bool string error nil byte " +
+        "section global push pop mov lea xor movzx rol add inc loop cmp je jmp call ret db dq qword " +
+        "function let async await of new export throw use pub fn impl mut self u8 u64 usize Result Option Ok Err Some").Split(' '));
+    static readonly string[] Secrets = { "LEMON-TREE-0417", "NORTH-LANTERN-22", "QUIET-HARBOUR-9", "PAPER-MOON-3310", "SEVEN-FOXES-58", "COLD-COFFEE-1204", "GLASS-RIVER-77", "LAST-TRAIN-0045" };
+    static readonly string[] Jobs = { "signal map", "relay chain", "key table", "vault blocks" };
+    static readonly string[] Services = { "22 shell", "25 mail", "53 names", "80 web", "110 post", "143 inbox", "443 web/tls", "3306 store", "5900 screen", "8080 proxy" };
+    static readonly string[] Files = { "ledger", "harbour", "minutes", "letters", "payroll", "blueprint", "photos", "recipes", "weather", "keys", "garden", "tides" };
+
+    readonly bool code;
+    readonly string[] source;             // paragraphs, when it is not code; null when random
+    int program, next, swap;
+
+    // The editor.
+    List<int[]> text = new List<int[]>();
+    int typing, shown, wrongShown, wait, typedCells, allCells, files;
+    bool deleting;
+    int[] wrong;
+    float budget, burst = 1;
+    readonly List<List<int[]>> queue = new List<List<int[]>>();
+    readonly List<string> names = new List<string>();
+    int[] secrets;
+    readonly DateTime night;              // the hour that the traffic shows
+
+    // The notice.
+    int[] big, small, bigEnds;
+    int bigWidth, bigHeight, bigMargin, bigLetters, smallWidth, smallHeight, boxX, boxY, boxWidth, boxHeight, noticeInk;
+
+    public Desk(int width, int height, Settings s, int size, int seed) : base(width, height, s, size, seed)
+    {
+        code = s.TextMode == 7;
+        source = code ? null : s.Paragraphs();
+        next = rnd.Next(1000);
+        night = new DateTime(2000, 1, 1, 0, 0, 0).AddMinutes(60 + rnd.Next(240));
+        program = rnd.Next(Programs.All.Length);
+        SetColors();
+        FillDesktop(0, 0, width, height);
+        Begin();
+    }
+
+    protected override Color[] Palette(Color main)
+    {
+        return new[] { Color.FromArgb(196, 214, 206), Color.FromArgb(255, 92, 138), Color.FromArgb(240, 200, 96), Color.FromArgb(96, 122, 118), Color.FromArgb(150, 140, 255), Color.FromArgb(72, 210, 255),
+                       main, Color.FromArgb(255, 78, 78), Color.FromArgb(78, 106, 101), Color.FromArgb(255, 190, 70), Color.FromArgb(240, 250, 246), Color.FromArgb(52, 70, 68), Color.FromArgb(72, 210, 255) };
+    }
+
+    protected override string Name(Tool tool) { return tool == Tool.Memory ? "memory 0x4a00" : tool.ToString().ToLowerInvariant(); }
+
+    // ---- A session: windows, two files to type and the notice ----
+
+    void Begin()
+    {
+        phase = clock = 0;
+        queue.Clear();
+        names.Clear();
+        windows.Clear();
+        Arrange(Math.Max(1, Math.Min(4, settings.Windows)));
+        typedCells = allCells = 0;
+        for (files = 0; files < 2; files++) Prepare(windows[0].Columns);
+        foreach (var file in queue) foreach (var row in file) allCells += row.Length;
+        secrets = new int[Jobs.Length];
+        for (int i = 0, first = rnd.Next(Secrets.Length); i < secrets.Length; i++) secrets[i] = (first + i * 3) % Secrets.Length;
+        OpenFile();
+        swap = windows.Count > 1 ? 1 + rnd.Next(windows.Count - 1) : 0;
+    }
+
+    void Arrange(int count)
+    {
+        int margin = Math.Max(3, (int)(Math.Min(width, height) * 0.028f)), gap = Math.Max(2, margin * 4 / 5);
+        int across = width - 2 * margin, down = height - 2 * margin, sides = count - 1;
+        var tools = new List<Tool> { Tool.Sweep, Tool.Traffic, Tool.Memory, Tool.Signal, Tool.Unpack };
+        var chosen = new List<Tool>();
+        if (sides > 0) chosen.Add(Tool.Unlock);
+        while (chosen.Count < sides)
+        {
+            int pick = rnd.Next(tools.Count);
+            chosen.Insert(rnd.Next(chosen.Count + 1), tools[pick]);
+            tools.RemoveAt(pick);
+        }
+        bool swapped = rnd.Next(2) == 0;
+        if (sides == 0) { Open(Tool.Editor, margin, margin, across, down, 0); return; }
+        if (width > height * 11 / 10)
+        {
+            int main = (int)(across * (0.54 + rnd.NextDouble() * 0.09)), rest = across - main - gap;
+            Open(Tool.Editor, swapped ? margin + rest + gap : margin, margin, main, down, 0);
+            var share = new double[sides];
+            double total = 0;
+            for (int i = 0; i < sides; i++) total += share[i] = chosen[i] == Tool.Unlock ? 1 : 1.1 + rnd.NextDouble() * 0.6;
+            for (int i = 0, y = margin, free = down - gap * (sides - 1); i < sides; i++)
+            {
+                int tall = i == sides - 1 ? margin + down - y : (int)(free * share[i] / total);
+                Open(chosen[i], swapped ? margin : margin + main + gap, y, rest, tall, 10 + 9 * i);
+                y += tall + gap;
+            }
+            return;
+        }
+        // On a tall screen the tools go above or below: two of them share a row.
+        int top = (int)(down * (sides == 1 ? 0.6 : 0.52)), other = down - top - gap, from = swapped ? margin : margin + top + gap;
+        Open(Tool.Editor, margin, swapped ? margin + other + gap : margin, across, top, 0);
+        if (sides == 3) { chosen.Remove(Tool.Unlock); chosen.Add(Tool.Unlock); }
+        int first = sides == 3 ? (other - gap) * 45 / 100 : other, half = (across - gap) / 2;
+        for (int i = 0; i < sides; i++)
+        {
+            if (i == 2) Open(chosen[i], margin, from + first + gap, across, other - first - gap, 28);
+            else Open(chosen[i], margin + i * (half + gap), from, sides == 1 ? across : half, first, 10 + 9 * i);
+        }
+    }
+
+    // ---- What the editor types ----
+
+    // Prepares the next file, cut to the columns of the window.
+    void Prepare(int columns)
+    {
+        var file = new List<int[]>();
+        columns = Math.Max(4, columns - Gutter(columns) - 1);
+        if (code)
+        {
+            string[] rows = Programs.All[program++ % Programs.All.Length].Split('\n');
+            names.Add(rows[0]);
+            for (int i = 1; i < rows.Length; i++) file.Add(Colored(rows[i], file.Count));
+        }
+        else
+        {
+            names.Add(Language.T("notas.txt", "notes.txt"));
+            while (file.Count < 30)
+            {
+                string paragraph = source == null ? RandomText(rnd, characters) : source[next++ % source.Length];
+                bool heading = source != null && paragraph.StartsWith(">");
+                if (heading) { if (file.Count > 0) file.Add(new int[0]); paragraph = paragraph.Substring(1); }
+                if (settings.TextMode == 3 || settings.TextMode == 5) paragraph = Reports.Fill(paragraph, rnd);
+                var row = new List<int>();
+                foreach (string word in paragraph.Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string ready = source == null ? word : Shown(word);
+                    if (row.Count > 0 && row.Count + 1 + ready.Length > columns) { file.Add(row.ToArray()); row.Clear(); }
+                    if (row.Count > 0) row.Add(' ');
+                    foreach (char c in ready) row.Add(Ink(c, heading ? Good : Plain, file.Count * 97 + row.Count));
+                    if (file.Count >= 60) break;
+                }
+                file.Add(row.ToArray()); // empty when nothing can be transcribed
+            }
+        }
+        queue.Add(file);
+    }
+
+    int[] Colored(string row, int number)
+    {
+        var cells = new List<int>();
+        var tokens = Tokens.Matches(row);
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            string token = tokens[i].Value;
+            char c = token[0], after = i + 1 < tokens.Count ? tokens[i + 1].Value[0] : ' ';
+            bool comment = token.StartsWith("//") || token.StartsWith("/*") || token.StartsWith(";;") || token.StartsWith("# ");
+            int kind = comment ? Comment : c == '#' || Keywords.Contains(token) ? Keyword : c == '"' || c == '\'' || c == '`' ? Quote
+                : char.IsDigit(c) || (token.Length > 2 && token == token.ToUpperInvariant() && char.IsLetter(c)) ? Number
+                : char.IsLetter(c) && after == '(' ? Call : Plain;
+            Add(cells, token, kind, number);
+        }
+        return cells.ToArray();
+    }
+
+    static int Gutter(int columns) { return columns < 34 ? 0 : 5; }
+
+    void OpenFile()
+    {
+        text = queue[0];
+        windows[0].Title = names[0];
+        queue.RemoveAt(0);
+        names.RemoveAt(0);
+        typing = shown = wrongShown = 0;
+        wrong = null;
+        deleting = false;
+        wait = 8;
+        if (windows[0].Age >= Opening) DrawFrame(windows[0]);
+    }
+
+    // False when everything is written.
+    bool Type()
+    {
+        if (wait > 0) { wait--; return true; }
+        for (budget += 3.4f * rate * burst; budget >= 1; budget--)
+        {
+            if (typing >= text.Count)
+            {
+                if (queue.Count == 0) return false;
+                OpenFile();
+                wait = Pause(16);
+                if (swap > 0) // one of the tools gives way to another
+                {
+                    var unused = new List<Tool> { Tool.Sweep, Tool.Traffic, Tool.Memory, Tool.Signal, Tool.Unpack };
+                    foreach (var w in windows) unused.Remove(w.Tool);
+                    if (windows[swap].Tool != Tool.Unlock) Assign(windows[swap], unused[rnd.Next(unused.Count)], 0);
+                }
+                return true;
+            }
+            int[] row = text[typing];
+            if (wrong != null) // a slip of the finger: noticed after a moment and deleted
+            {
+                if (!deleting)
+                {
+                    if (++wrongShown < wrong.Length) continue;
+                    deleting = true;
+                    wait = Pause(5);
+                    return true;
+                }
+                if (--wrongShown == 0) { wrong = null; deleting = false; }
+                budget -= 2;
+                continue;
+            }
+            while (shown < row.Length && (row[shown] & 0xFFFF) == ' ' && (shown == 0 || (row[shown - 1] & 0xFFFF) == ' ')) { shown++; typedCells++; } // indentation
+            if (shown < row.Length)
+            {
+                if (char.IsLetter((char)(row[shown] & 0xFFFF)) && shown + 3 < row.Length && rnd.Next(110) == 0)
+                {
+                    wrong = new[] { row[shown + 1], row[shown], row[shown + 2] };
+                    wrongShown = 0;
+                    continue;
+                }
+                shown++;
+                typedCells++;
+                if (rnd.Next(14) == 0) burst = 0.55f + (float)rnd.NextDouble() * 1.1f;
+                continue;
+            }
+            typing++;
+            shown = 0;
+            wait = Pause(row.Length == 0 ? 6 : rnd.Next(10) < 3 ? 1 + rnd.Next(10) : 1);
+            return true;
+        }
+        return true;
+    }
+
+    void ShowEditor(Window w)
+    {
+        Array.Clear(w.Cells, 0, w.Cells.Length);
+        int gutter = Gutter(w.Columns), current = Math.Min(typing, text.Count - 1), first = Math.Max(0, current - w.Rows + Math.Min(2, w.Rows));
+        bool blink = wait > 8 || phase > 0;
+        for (int r = 0; r < w.Rows && first + r <= current; r++)
+        {
+            int index = first + r, at = r * w.Columns, count = index < typing ? text[index].Length : shown;
+            if (gutter > 0)
+            {
+                string number = (index + 1).ToString().PadLeft(3);
+                for (int i = 0; i < 3; i++) if (number[i] != ' ') Put(w, at + i, number[i] | (index == current ? Plain : Faint) << 16);
+            }
+            int room = w.Columns - gutter;
+            for (int i = 0; i < Math.Min(count, room); i++) Put(w, at + gutter + i, text[index][i]);
+            if (index != current) continue;
+            if (wrong != null) for (int i = 0; i < wrongShown && count < room; i++) Put(w, at + gutter + count++, wrong[i]);
+            if (count < room && !(blink && tick / 14 % 2 == 0)) w.Cells[at + gutter + count] = Block | Good << 16;
+        }
+        Array.Clear(w.Backs, 0, w.Backs.Length);
+        w.Backs[current - first] = 1;
+    }
+
+    // ---- What the tools show ----
+
+    float Progress { get { return allCells == 0 ? 1 : (float)typedCells / allCells; } }
+
+    void Work(Window w)
+    {
+        if (w.Tool == Tool.Unlock) { ShowUnlock(w); return; }
+        if (w.Tool == Tool.Signal) { ShowSignal(w); return; }
+        bool changed = false;
+        while (w.Next <= 0)
+        {
+            var row = new List<int>();
+            w.Next += Math.Max(1, (int)(Report(w, row) / rate));
+            w.Log.Add(row.ToArray());
+            w.Logged++;
+            if (w.Log.Count > w.Rows) w.Log.RemoveAt(0);
+            changed = true;
+        }
+        w.Next--;
+        if (!changed) return;
+        Array.Clear(w.Cells, 0, w.Cells.Length);
+        for (int r = 0; r < w.Log.Count; r++)
+            for (int i = 0; i < Math.Min(w.Columns, w.Log[r].Length); i++) Put(w, r * w.Columns + i, w.Log[r][i]);
+    }
+
+    // Writes one line and returns the ticks until the next one. The addresses are the ones reserved for documentation.
+    float Report(Window w, List<int> row)
+    {
+        int n = w.Logged;
+        if (w.Tool == Tool.Sweep)
+        {
+            int step = n % 9;
+            if (step == 0) { Add(row, "$ ", Good, n); Add(row, "sweep --quiet " + Address(), Bright, n); return 13; }
+            if (step == 7) { Add(row, rnd.Next(12, 280) + " ms, 1 host up", Comment, n); return 14; }
+            if (step == 8) return 4;
+            string[] service = Services[(n / 9 * 7 + step * 3) % Services.Length].Split(' ');
+            int state = rnd.Next(4);
+            Add(row, (service[0] + "/tcp").PadLeft(8) + "  ", Plain, n);
+            Add(row, (state < 2 ? "open" : state == 2 ? "closed" : "filtered").PadRight(10), state < 2 ? Good : state == 2 ? Dim : Warn, n);
+            Add(row, service[1], Dim, n);
+            return 2 + rnd.Next(7);
+        }
+        if (w.Tool == Tool.Traffic)
+        {
+            var time = night.AddMilliseconds(tick * 33);
+            Add(row, (w.Columns < 34 ? time.ToString("ss.fff") : time.ToString("HH:mm:ss.fff")) + " ", Dim, n);
+            int kind = rnd.Next(20);
+            if (kind < 11) { Add(row, Address().PadRight(16), Call, n); Add(row, "-> ", Dim, n); Add(row, rnd.Next(40, 9000).ToString().PadLeft(5) + " B", Plain, n); }
+            else if (kind < 15) { Add(row, "relay " + rnd.Next(1, 25).ToString("00") + " ", Plain, n); Add(row, "handshake ok", Good, n); }
+            else if (kind < 19) Add(row, "key " + Hex(16), Number, n);
+            else Add(row, "trace detected, rerouting", Bad, n);
+            return 1 + rnd.Next(rnd.Next(3) == 0 ? 16 : 5);
+        }
+        if (w.Tool == Tool.Unpack)
+        {
+            if (n % 12 == 0) { Add(row, "$ ", Good, n); Add(row, "unpack vault-" + rnd.Next(10, 99) + ".tar", Bright, n); return 15; }
+            string[] kinds = { "txt", "csv", "dat", "img", "map" };
+            string name = Files[rnd.Next(Files.Length)] + "-" + rnd.Next(1000, 9999) + "." + kinds[rnd.Next(kinds.Length)];
+            int size = Math.Max(0, Math.Min(56, w.Columns) - 13 - name.Length);
+            Add(row, name + " ", Plain, n);
+            for (int i = 0; i < size; i++) row.Add(Ink('.', Faint, n * 97 + row.Count));
+            Add(row, rnd.Next(4, 990).ToString().PadLeft(4) + " KB  ", Dim, n);
+            bool locked = rnd.Next(9) == 0;
+            Add(row, locked ? "locked" : "ok", locked ? Warn : Good, n);
+            return 3 + rnd.Next(8);
+        }
+        // Memory: as many bytes as fit, with the same bytes as letters.
+        int count = Math.Max(1, Math.Min(24, (w.Columns - 8) / 4));
+        var letters = new List<int>();
+        Add(row, (0x4a00 + n * count & 0xFFFFFF).ToString("x6") + "  ", Dim, n);
+        for (int i = 0; i < count; i++)
+        {
+            int value = rnd.Next(256);
+            Add(row, value.ToString("x2") + " ", value % 23 == 0 ? Warn : value > 60 ? Plain : Dim, n);
+            letters.Add(Ink(settings.TextMode == 0 || settings.CharSet == 3 ? characters[value % characters.Length] : value >= 33 && value < 127 ? (char)value : '.', Good, n * 97 + i));
+        }
+        row.AddRange(letters);
+        return 3.3f;
+    }
+
+    string Address()
+    {
+        string[] nets = { "192.0.2.", "198.51.100.", "203.0.113." };
+        return nets[rnd.Next(3)] + rnd.Next(2, 255);
+    }
+
+    string Hex(int length)
+    {
+        var digits = new StringBuilder();
+        while (digits.Length < length) digits.Append("0123456789abcdef"[rnd.Next(16)]);
+        return digits.ToString();
+    }
+
+    // A pass phrase guessed letter by letter and the progress of the work, which ends along with the code.
+    void ShowUnlock(Window w)
+    {
+        if (tick % 2 != 0) return;
+        Array.Clear(w.Cells, 0, w.Cells.Length);
+        float done = Progress;
+        int count = Jobs.Length, now = Math.Min(count - 1, (int)(done * count));
+        string secret = Secrets[secrets[now]];
+        int known = (int)((done * count - now) / 0.8f * secret.Length + 0.2f);
+        var row = new List<int>();
+        if (w.Columns > secret.Length + 14) Add(row, "passphrase  ", Dim, 0);
+        for (int i = 0; i < secret.Length; i++)
+        {
+            bool right = i < known || secret[i] == '-';
+            char c = right ? secret[i] : "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789%&"[rnd.Next(36)];
+            Add(row, c.ToString(), right ? Good : Number, i);
+        }
+        if (known >= secret.Length) Add(row, "  match", Warn, 1);
+        int gap = w.Rows > count + 1 ? 2 : 1, top = Math.Max(0, (w.Rows - gap - count) / 2), bar = w.Columns - 20;
+        PutRow(w, top, row);
+        for (int i = 0; i < count && top + gap + i < w.Rows; i++)
+        {
+            // Each job starts before the previous one ends.
+            float part = Math.Max(0, Math.Min(1, (done - i * 0.21f) / 0.34f));
+            row.Clear();
+            Add(row, Jobs[i].PadRight(14), part > 0 ? Plain : Dim, 2 + i);
+            while (row.Count < 14) row.Add(' ');
+            if (bar >= 4)
+            {
+                for (int n = 0; n < bar; n++) row.Add((n < part * bar ? Full : Empty) | (n < part * bar ? part >= 1 ? Good : Busy : Faint) << 16);
+                row.Add(' ');
+            }
+            Add(row, part >= 1 ? " done" : ((int)(part * 100) + "%").PadLeft(5), part >= 1 ? Good : Plain, 6 + i);
+            PutRow(w, top + gap + i, row);
+        }
+    }
+
+    // A signal that never stops: one column of light for each instant.
+    void ShowSignal(Window w)
+    {
+        if (w.Next-- > 0) return;
+        w.Next = Math.Max(0, (int)(2 / rate) - 1);
+        do
+        {
+            float t = w.Logged++ * 0.13f;
+            float level = 0.42f + 0.22f * (float)Math.Sin(t) + 0.13f * (float)Math.Sin(t * 2.7) + 0.2f * (float)(rnd.NextDouble() - 0.5) + (rnd.Next(30) == 0 ? 0.35f : 0);
+            w.Wave.Add(Math.Max(0.04f, Math.Min(1, level)));
+        }
+        while (w.Wave.Count < w.Columns / 3);
+        while (w.Wave.Count > w.Columns) w.Wave.RemoveAt(0);
+        Array.Clear(w.Cells, 0, w.Cells.Length);
+        for (int c = 0; c < w.Wave.Count; c++)
+        {
+            int tall = (int)(w.Wave[c] * w.Rows * 8);
+            for (int r = w.Rows - 1, up = 0; r >= 0 && tall > 0; r--, up++, tall -= 8)
+            {
+                float at = (up + 0.5f) / w.Rows;
+                int kind = at > 0.85f ? Bad : at > 0.65f ? Warn : Good;
+                w.Cells[r * w.Columns + c] = (Bar + Math.Min(8, tall)) | (settings.ColorMode == 2 ? Rainbow + up * Hues / w.Rows : kind) << 16;
+            }
+        }
+    }
+
+    void PutRow(Window w, int row, List<int> cells)
+    {
+        for (int i = 0; i < Math.Min(w.Columns, cells.Count); i++) Put(w, row * w.Columns + i, cells[i]);
+    }
+
+    // ---- The notice ----
+
+    void Announce()
+    {
+        phase = 1;
+        clock = 0;
+        bool caught = rnd.Next(5) == 0;
+        noticeInk = ink[caught ? Bad : Good];
+        string head = caught ? Language.T("RASTRO DETECTADO", "TRACE DETECTED") : Language.T("ACCESO CONCEDIDO", "ACCESS GRANTED");
+        string below = Reports.Fill(caught ? Language.T("conexi\u00F3n cortada en ## ms - aqu\u00ED no ha pasado nada", "connection cut in ## ms - nothing happened here")
+            : Language.T("canal abierto en # saltos - sesi\u00F3n #### - sin rastro", "channel open in # hops - session #### - no trace left"), rnd);
+        head = Shown(head);
+        below = Shown(below);
+        int size = Math.Max(5, (int)(letter[0] * 2.8f)), most = width * 7 / 10;
+        int wide = Fonts.LetterEnds(face, head, size, true, settings.Italic)[head.Length - 1];
+        if (wide > most) size = Math.Max(5, size * most / wide);
+        bigEnds = Fonts.LetterEnds(face, head, size, true, settings.Italic);
+        wide = bigEnds[bigEnds.Length - 1];
+        int less = letter[0], under = Fonts.LetterEnds(face, below, less, settings.Bold, settings.Italic)[below.Length - 1];
+        if (under > most) { less = Math.Max(4, less * most / under); under = Fonts.LetterEnds(face, below, less, settings.Bold, settings.Italic)[below.Length - 1]; }
+        bigMargin = size / 2;
+        bigLetters = head.Length;
+        bigWidth = wide + 2 * bigMargin;
+        bigHeight = size * 2;
+        big = Fonts.Raster(face, head, size, true, settings.Italic, bigWidth, bigHeight, bigMargin);
+        var glow = (int[])big.Clone();
+        Fonts.BlurAll(glow, bigWidth, bigHeight, Math.Max(1, size / 7));
+        for (int i = 0; i < big.Length; i++) big[i] = Math.Max(big[i], glow[i] * 45 / 100);
+        smallWidth = under + less;
+        smallHeight = less * 2;
+        small = Fonts.Raster(face, below, less, settings.Bold, settings.Italic, smallWidth, smallHeight, less / 2);
+        boxWidth = Math.Min(width, Math.Max(bigWidth, smallWidth) + letter[0] * 4);
+        boxHeight = Math.Min(height, bigHeight + smallHeight + letter[0]);
+        boxX = (width - boxWidth) / 2;
+        boxY = (height - boxHeight) / 2;
+    }
+
+    void ShowNotice()
+    {
+        clock++;
+        if (clock <= Dimming) { Fade(desktop, 34); return; }
+        int age = clock - Dimming;
+        if (age > 70) return; // nothing else moves
+        float open = Math.Min(1, age / 6f);
+        int high = Math.Max(1, (int)(boxHeight * open)), y = (height - high) / 2, inside = Mix(desktop, noticeInk, 24);
+        Fill(boxX, y, boxWidth, high, inside);
+        Outline(boxX, y, boxWidth, high, noticeInk, Math.Max(1, line * 2));
+        if (open < 1) return;
+        int letters = Math.Min(bigLetters, age - 6);
+        bool dark = letters == bigLetters && age < 44 && age / 4 % 2 == 1; // blinks before it settles
+        int reveal = letters == bigLetters ? bigWidth : bigMargin + (letters == 0 ? 0 : bigEnds[letters - 1]);
+        if (!dark) Stamp(big, bigWidth, bigHeight, (width - bigWidth) / 2, boxY + letter[0] / 3, noticeInk, reveal);
+        if (age > 28) Stamp(small, smallWidth, smallHeight, (width - smallWidth) / 2, boxY + bigHeight + letter[0] / 6, ink[Plain], smallWidth * (age - 28) / 40);
+    }
+
+    void Stamp(int[] mask, int wide, int high, int x, int y, int color, int reveal)
+    {
+        for (int row = Math.Max(0, -y); row < high && y + row < height; row++)
+            for (int i = Math.Max(0, -x); i < Math.Min(wide, reveal) && x + i < width; i++)
+                if (mask[row * wide + i] != 0) pixels[(y + row) * width + x + i] = Mix(pixels[(y + row) * width + x + i], color, mask[row * wide + i]);
+    }
+
+    public override void Step()
+    {
+        tick++;
+        if (phase == 1)
+        {
+            ShowNotice();
+            if (clock > 170) { phase = 2; clock = 0; }
+            return;
+        }
+        if (phase == 2)
+        {
+            Fade(desktop, 70);
+            if (++clock < 14) return;
+            SetColors();
+            FillDesktop(0, 0, width, height);
+            Begin();
+            return;
+        }
+        bool repaint = Cycle();
+        bool busy = true;
+        for (int i = 0; i < windows.Count; i++)
+        {
+            var w = windows[i];
+            if (!Unfold(w)) continue;
+            if (repaint) Repaint(w);
+            if (i == 0) { busy = Type(); ShowEditor(w); }
+            else Work(w);
+            Draw(w);
+        }
+        if (busy) clock = 0;
+        else if (++clock > 24) Announce();
+    }
+}
+
+// Somebody asks an invented assistant for changes, and the program beside the conversation obeys.
+public class Vibe : Desktop
+{
+    class Line { public int[] Cells; public int Back, Pause; public bool Slow; }
+    class Act { public char Kind; public string Text; public Line Line; }
+
+    static readonly string[] Cloud = { "............", "....####....", "..########..", ".##########.", "############", "##.####.####", "############", ".##########." };
+    static readonly string[] SmallCloud = { "...#####....", ".##########.", "###.####.###", ".##########." };
+    static readonly string[] Cat = { "..#......#..", ".###....###.", ".##########.", ".#o####o###.", ".##########.", ".####nn####.", "..########..", "..#########.", ".##########.", ".##########.#", ".##########.#", ".#.##..##.##." };
+
+    readonly string[] stories, source;
+    readonly List<Act> acts = new List<Act>();
+    readonly List<Line> said = new List<Line>();
+    readonly Dictionary<string, Mask> masks = new Dictionary<string, Mask>();
+    class Mask { public int[] Data; public int Width, Height; }
+
+    int story, next, act, wait, app, stage, stageAt, thinkAt, added, removed, done;
+    string asking, thinking, counted;
+    float typed, shown;
+    bool ending;
+    string[] plan = new string[0], counts;
+    readonly List<string> files = new List<string>();
+
+    public Vibe(int width, int height, Settings s, int size, int seed) : base(width, height, s, size, seed)
+    {
+        stories = Stories.All;
+        source = s.TextMode == 8 ? null : s.Paragraphs();
+        story = rnd.Next(stories.Length);
+        next = rnd.Next(1000);
+        SetColors();
+        FillDesktop(0, 0, width, height);
+        Begin();
+    }
+
+    protected override Color[] Palette(Color main)
+    {
+        Color grey = Color.FromArgb(120, 113, 146), blue = Color.FromArgb(110, 190, 255), gold = Color.FromArgb(255, 206, 110);
+        return new[] { Color.FromArgb(214, 210, 228), blue, gold, grey, main, blue, main, Color.FromArgb(255, 110, 125), grey, gold, Color.FromArgb(248, 246, 255), Color.FromArgb(74, 68, 98), Color.FromArgb(94, 230, 190) };
+    }
+
+    // ---- The script ----
+
+    void Begin()
+    {
+        phase = clock = act = wait = stage = added = removed = done = 0;
+        stageAt = tick;
+        typed = shown = 0;
+        ending = false;
+        asking = thinking = null;
+        plan = new string[0];
+        said.Clear();
+        acts.Clear();
+        files.Clear();
+        windows.Clear();
+        masks.Clear();
+        Arrange(Math.Max(1, Math.Min(4, settings.Windows)));
+        app = story++ % stories.Length;
+        string[] lines = stories[app].Split('\n'), head = lines[0].Substring(1).Split('|');
+        counted = head[1];
+        counts = head[2].Split(',');
+        windows[0].Title = "nimbo - ~/" + head[0];
+        Greet();
+        if (settings.TextMode == 8) for (int i = 1; i < lines.Length; i++) Read(lines[i][0], lines[i].Substring(1));
+        else Improvise();
+        wait = 24;
+    }
+
+    void Greet()
+    {
+        if (windows[0].Rows < 8) return;
+        for (int r = 0; r < 2; r++)
+        {
+            var row = new List<int>();
+            Mosaic(row, Cloud, r * 4, Good, false);
+            Add(row, "  " + (r == 0 ? "Nimbo" : Language.T("t\u00FA lo sue\u00F1as, yo lo tecleo", "you dream it, I type it")), r == 0 ? Bright : Dim, r);
+            said.Add(new Line { Cells = row.ToArray() });
+        }
+        said.Add(new Line { Cells = new int[0] });
+    }
+
+    // Any other text: some lines are requests and the rest, answers.
+    void Improvise()
+    {
+        string[] thoughts = { Language.T("Pensando en voz baja", "Thinking quietly"), Language.T("Ordenando las letras", "Sorting the letters"), Language.T("Mirando por la ventana", "Looking out of the window"), Language.T("Afilando el cursor", "Sharpening the cursor") };
+        for (int i = 0; i < 5; i++)
+        {
+            Read('>', Phrase(48));
+            Read('~', thoughts[rnd.Next(thoughts.Length)]);
+            Read('[', Phrase(28) + "|" + Phrase(28));
+            Read('<', Phrase(170));
+            Read('x', "");
+            if (i > 0) Read('*', i.ToString());
+            Read('<', Phrase(170));
+            Read('x', "");
+        }
+    }
+
+    string Phrase(int most)
+    {
+        string text = source == null ? RandomText(rnd, characters) : source[next++ % source.Length].TrimStart('>');
+        if (settings.TextMode == 3 || settings.TextMode == 5) text = Reports.Fill(text, rnd);
+        text = text.Replace('|', ' ').Trim();
+        if (text.Length > most)
+        {
+            int space = text.LastIndexOf(' ', most);
+            int from = source != null && source.Length == 1 ? rnd.Next(text.Length - most) : 0; // a single long paragraph: a piece of it
+            if (from > 0) { from = text.IndexOf(' ', from) + 1; space = text.LastIndexOf(' ', Math.Min(text.Length - 1, from + most)); }
+            text = text.Substring(from, space > from ? space - from : Math.Min(most, text.Length - from));
+        }
+        return text == "" ? "..." : text;
+    }
+
+    void Read(char kind, string text)
+    {
+        bool own = settings.TextMode == 8;
+        if (kind == '<') { Say("nimbo  ", Good, text, Plain, 0, 17, true); return; }
+        if (kind == '?')
+        {
+            string[] parts = text.Split('|');
+            Say(Language.T("leer ", "read "), Keyword, parts[0] + " - " + parts[1], Plain, 0, 20, false);
+            return;
+        }
+        if (kind == '@') { Say(Language.T("cambiar ", "change "), Quote, text, Plain, 0, 8, false); acts.Add(new Act { Kind = 'f', Text = text }); return; }
+        if (kind == '+' || kind == '-') { Say("  " + kind + "  ", kind == '+' ? Busy : Bad, text, kind == '+' ? Busy : Bad, kind == '+' ? 3 : 4, 5, true); acts.Add(new Act { Kind = kind }); return; }
+        if (kind == 'T') { Say(Language.T("probar", "test"), Keyword, "", Plain, 0, 9, false); return; }
+        if (kind == 'v') { Say(Language.T("  bien  ", "  pass  "), Busy, text, Plain, 0, 10, false); return; }
+        if (kind == '!') { Say(Language.T("  mal   ", "  fail  "), Bad, text, Bad, 0, 18, false); return; }
+        acts.Add(new Act { Kind = kind, Text = own ? text : text.Trim() });
+    }
+
+    // Prepares some lines, cut to the width of the window; the following ones start under the text.
+    void Say(string label, int labelKind, string text, int kind, int back, int pause, bool slow)
+    {
+        int columns = windows[0].Columns, number = acts.Count;
+        foreach (var cells in Cut(label, labelKind, text, kind, columns, number)) acts.Add(new Act { Kind = 'r', Line = new Line { Cells = cells, Back = back, Slow = slow } });
+        acts[acts.Count - 1].Line.Pause = pause;
+    }
+
+    List<int[]> Cut(string label, int labelKind, string text, int kind, int columns, int number)
+    {
+        var rows = new List<int[]>();
+        var row = new List<int>();
+        Add(row, label, labelKind, number);
+        int indent = Math.Min(row.Count, Math.Max(0, columns - 8)), start = row.Count;
+        int lead = text.Length - text.TrimStart(' ').Length;
+        for (int i = 0; i < lead; i++) row.Add(' ');
+        foreach (string word in text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string ready = settings.TextMode == 0 ? word : Shown(word);
+            if (row.Count > start && row.Count + 1 + ready.Length > columns)
+            {
+                rows.Add(row.ToArray());
+                row.Clear();
+                for (int i = 0; i < indent; i++) row.Add(' ');
+                start = row.Count;
+            }
+            if (row.Count > start + (rows.Count == 0 ? lead : 0)) row.Add(' ');
+            foreach (char c in ready) row.Add(Ink(c, kind, number * 97 + row.Count));
+        }
+        rows.Add(row.ToArray());
+        return rows;
+    }
+
+    void Arrange(int count)
+    {
+        int margin = Math.Max(3, (int)(Math.Min(width, height) * 0.028f)), gap = Math.Max(2, margin * 4 / 5);
+        int across = width - 2 * margin, down = height - 2 * margin;
+        bool swapped = rnd.Next(2) == 0;
+        if (count == 1) { Open(Tool.Chat, margin, margin, across, down, 0); return; }
+        if (width > height * 11 / 10)
+        {
+            int main = (int)(across * (0.55 + rnd.NextDouble() * 0.05)), rest = across - main - gap, side = swapped ? margin : margin + main + gap;
+            Open(Tool.Chat, swapped ? margin + rest + gap : margin, margin, main, down, 0);
+            int first = count == 2 ? down : (int)((down - gap) * (count == 3 ? 0.69 : 0.55)), y = margin + first + gap, low = down - first - gap;
+            Open(Tool.Preview, side, margin, rest, first, 10);
+            if (count == 3) Open(Tool.Plan, side, y, rest, low, 19);
+            if (count < 4) return;
+            int half = (low - gap) * 56 / 100;
+            Open(Tool.Plan, side, y, rest, half, 19);
+            Open(Tool.Console, side, y + half + gap, rest, low - gap - half, 28);
+            return;
+        }
+        int tall = (int)(down * 0.54), other = down - tall - gap, from = swapped ? margin : margin + tall + gap;
+        Open(Tool.Chat, margin, swapped ? margin + other + gap : margin, across, tall, 0);
+        int wide = count == 2 ? across : (across - gap) * 56 / 100, right = margin + wide + gap, narrow = across - wide - gap;
+        Open(Tool.Preview, margin, from, wide, other, 10);
+        if (count == 3) Open(Tool.Plan, right, from, narrow, other, 19);
+        if (count < 4) return;
+        int upper = (other - gap) * 58 / 100;
+        Open(Tool.Plan, right, from, narrow, upper, 19);
+        Open(Tool.Console, right, from + upper + gap, narrow, other - gap - upper, 28);
+    }
+
+    protected override string Name(Tool tool)
+    {
+        return tool == Tool.Preview ? Language.T("vista previa", "preview") : tool == Tool.Console ? Language.T("consola", "console") : tool.ToString().ToLowerInvariant();
+    }
+
+    // Moves the conversation forward; false when it is over.
+    bool Talk()
+    {
+        if (wait > 0) { wait--; return true; }
+        if (act >= acts.Count) return false;
+        var now = acts[act];
+        if (now.Kind == '>')
+        {
+            if (asking == null) { asking = Shown(now.Text); typed = 0; wait = Pause(14); return true; }
+            if (typed < asking.Length) { typed = Math.Min(asking.Length, typed + 0.8f * rate); if (typed >= asking.Length) wait = Pause(11); return true; }
+            said.Add(new Line { Cells = new int[0] });
+            foreach (var cells in Cut(Language.T("t\u00FA  ", "you  "), Busy, now.Text, Bright, windows[0].Columns, act)) said.Add(new Line { Cells = cells, Back = 2 });
+            said.Add(new Line { Cells = new int[0] });
+            asking = null;
+            wait = Pause(8);
+        }
+        else if (now.Kind == '~')
+        {
+            if (thinking == null) { thinking = Shown(now.Text); thinkAt = tick; wait = Pause(38 + rnd.Next(14)); return true; }
+            thinking = null;
+        }
+        else if (now.Kind == 'r')
+        {
+            if (shown == 0) said.Add(now.Line);
+            shown += now.Line.Slow ? 3.2f * rate : 1000;
+            if (shown < now.Line.Cells.Length) return true;
+            shown = 0;
+            wait = now.Line.Pause == 0 ? 0 : Pause(now.Line.Pause);
+        }
+        else if (now.Kind == '*') { stage = Math.Min(4, int.Parse(now.Text)); stageAt = tick; wait = Pause(14); }
+        else if (now.Kind == '[') { plan = now.Text.Split('|'); done = 0; wait = Pause(10); }
+        else if (now.Kind == 'x') { done++; wait = Pause(5); }
+        else if (now.Kind == '+') added++;
+        else if (now.Kind == '-') removed++;
+        else if (now.Kind == 'f' && !files.Contains(now.Text)) files.Add(now.Text);
+        act++;
+        while (said.Count > 400) said.RemoveAt(0);
+        return true;
+    }
+
+    // ---- The windows with text ----
+
+    // Two by four dots in each cell.
+    void Mosaic(List<int> row, string[] art, int top, int kind, bool blink)
+    {
+        for (int c = 0; c < art[0].Length; c += 2)
+        {
+            int bits = 0;
+            for (int i = 0; i < 8; i++)
+            {
+                int y = top + i / 2, x = c + i % 2;
+                bool hole = art[y][x] == '.', eye = hole && x > 1 && x < 10 && y > 0 && art[y][x - 1] == '#' && art[y][x + 1] == '#';
+                if (!hole || (eye && blink)) bits |= 1 << i;
+            }
+            row.Add(Dots + bits | (settings.ColorMode == 2 ? Rainbow + c * 2 : kind) << 16);
+        }
+    }
+
+    void ShowChat(Window w)
+    {
+        Array.Clear(w.Cells, 0, w.Cells.Length);
+        Array.Clear(w.Backs, 0, w.Backs.Length);
+        bool full = w.Rows >= 8;
+        int input = full ? w.Rows - 2 : w.Rows - 1, room = full ? w.Rows - 5 : w.Rows - 1, first = Math.Max(0, said.Count - room);
+        for (int r = 0; r < room && first + r < said.Count; r++)
+        {
+            var line = said[first + r];
+            bool last = first + r == said.Count - 1 && shown > 0;
+            w.Backs[r] = line.Back;
+            PutRow(w, r, line.Cells, last ? (int)shown : line.Cells.Length);
+        }
+        var row = new List<int>();
+        if (full)
+        {
+            if (thinking != null)
+            {
+                Mosaic(row, SmallCloud, 0, Good, tick / 5 % 9 == 0);
+                Add(row, "  ", Good, 0);
+                int light = (tick - thinkAt) % 40;
+                string text = thinking + new string('.', tick / 8 % 4);
+                for (int i = 0; i < text.Length; i++) row.Add(Ink(text[i], Math.Abs(i - light) < 3 ? Bright : Good, i));
+                Add(row, "  " + ((tick - thinkAt) / 30f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s", Faint, 1);
+                PutRow(w, input - 2, row.ToArray(), row.Count);
+                row.Clear();
+                for (int c = 0; c < 6; c++) // it rains while it thinks
+                {
+                    int drop = (tick / 3 + c * 5) % 7, bits = drop < 4 ? 1 << (drop * 2 + c % 2) : 0;
+                    row.Add(bits == 0 || c == 0 ? ' ' : Dots + bits | Keyword << 16);
+                }
+                PutRow(w, input - 1, row.ToArray(), row.Count);
+                row.Clear();
+            }
+            else if (asking == null && said.Count > 3)
+            {
+                Add(row, ending ? Language.T("todo tranquilo por aqu\u00ED", "all quiet here") : Language.T("trabajando", "working") + new string('.', tick / 8 % 4), Faint, 2);
+                PutRow(w, input - 2, row.ToArray(), row.Count);
+                row.Clear();
+            }
+            string count = counted + ": " + counts[Math.Min(stage, counts.Length - 1)];
+            Add(row, Language.T("archivos: ", "files: ") + files.Count + Language.T("   l\u00EDneas: +", "   lines: +") + added + " -" + removed, Dim, 3);
+            var right = new List<int>();
+            Add(right, count, Warn, 4);
+            if (row.Count + 2 + right.Count <= w.Columns) { while (row.Count + right.Count < w.Columns) row.Add(' '); row.AddRange(right); }
+            PutRow(w, w.Rows - 1, row.ToArray(), row.Count);
+            row.Clear();
+        }
+        w.Backs[input] = 5;
+        Add(row, "> ", Busy, 5);
+        string now = asking == null ? "" : asking.Substring(0, Math.Min(asking.Length, (int)typed));
+        int space = Math.Max(1, w.Columns - 4);
+        if (now.Length > space) now = now.Substring(now.Length - space);
+        for (int i = 0; i < now.Length; i++) row.Add(Ink(now[i], Bright, i));
+        row.Add(now != "" || tick / 14 % 2 == 0 ? Block | Busy << 16 : ' ');
+        if (asking == null) Add(row, Language.T(" pide algo", " ask for something"), Faint, 6);
+        PutRow(w, input, row.ToArray(), row.Count);
+    }
+
+    void ShowPlan(Window w)
+    {
+        Array.Clear(w.Cells, 0, w.Cells.Length);
+        if (plan.Length == 0) return;
+        int bar = w.Rows > plan.Length + 1 ? w.Rows - 1 : w.Rows, each = plan.Length * 2 <= bar ? 2 : 1;
+        for (int i = 0; i < plan.Length && i * each < bar; i++)
+        {
+            var row = new List<int>();
+            row.Add((i < done ? Ticked : Unticked) | (i < done ? Busy : i == done ? Good : Faint) << 16);
+            row.Add(' ');
+            row.Add(' ');
+            Add(row, plan[i], i < done ? Dim : i == done ? Bright : Plain, i);
+            PutRow(w, i * each, row.ToArray(), row.Count);
+        }
+        if (bar == w.Rows) return;
+        for (int c = 0; c < w.Columns; c++)
+        {
+            bool full = c * plan.Length < done * w.Columns;
+            w.Cells[bar * w.Columns + c] = (full ? Full : Empty) | (full ? Busy : Faint) << 16;
+        }
+    }
+
+    void ShowConsole(Window w)
+    {
+        if (w.Next-- > 0) return;
+        w.Next = Pause(8 + rnd.Next(50));
+        var row = new List<int>();
+        int n = w.Logged++, kind = rnd.Next(9);
+        string[] notes = { Language.T("aviso: el caf\u00E9 se enfr\u00EDa", "warning: the coffee is getting cold"), Language.T("cach\u00E9 vac\u00EDa y feliz", "cache empty and happy"), Language.T("nadie mira el registro", "nobody reads the log"), Language.T("aviso: demasiado optimismo", "warning: too much optimism") };
+        if (kind == 0) Add(row, notes[rnd.Next(notes.Length)], Warn, n);
+        else if (kind < 3) { Add(row, Language.T("recargado ", "reloaded "), Busy, n); Add(row, rnd.Next(20, 90) + " ms", Dim, n); }
+        else
+        {
+            Add(row, "200 ", Busy, n);
+            Add(row, "GET /" + (files.Count == 0 || kind < 6 ? "" : files[rnd.Next(files.Count)]), Plain, n);
+            Add(row, "  " + rnd.Next(1, 30) + " ms", Dim, n);
+        }
+        w.Log.Add(row.ToArray());
+        while (w.Log.Count > w.Rows) w.Log.RemoveAt(0);
+        Array.Clear(w.Cells, 0, w.Cells.Length);
+        for (int r = 0; r < w.Log.Count; r++) PutRow(w, r, w.Log[r], w.Log[r].Length);
+    }
+
+    void PutRow(Window w, int row, int[] cells, int count)
+    {
+        for (int i = 0; i < Math.Min(w.Columns, Math.Min(count, cells.Length)); i++) Put(w, row * w.Columns + i, cells[i]);
+    }
+
+    // ---- The program that changes. Drawn on a page of 715 x 622, fitted to its window ----
+
+    Graphics g;
+    Rectangle page;
+    float ox, oy, k, now, since;
+
+    void ShowPreview(Window w)
+    {
+        int bar = TitleHeight, pad = line + Math.Max(1, (int)(8 * unit));
+        page = Rectangle.Intersect(new Rectangle(w.X + pad, w.Y + bar + pad, w.Width - 2 * pad, w.Height - bar - 2 * pad), new Rectangle(0, 0, width, height));
+        if (page.Width < 8 || page.Height < 8) return;
+        k = Math.Min(page.Width / 715f, page.Height / 622f);
+        ox = page.X + (page.Width - 715 * k) / 2;
+        oy = page.Y + (page.Height - 622 * k) / 2;
+        now = tick / 30f;
+        since = (tick - stageAt) / 30f;
+        using (g = Graphics.FromImage(Frame))
+        {
+            g.SetClip(page);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            if (app == 0) Shop(); else if (app == 1) Clock(); else if (app == 2) Tasks(); else Weather();
+            g.Flush(System.Drawing.Drawing2D.FlushIntention.Sync);
+        }
+        g = null;
+    }
+
+    static Color Rgb(int r, int green, int b) { return Color.FromArgb(r, green, b); }
+
+    // The colors of the program follow the color options too.
+    Color Tone(Color c)
+    {
+        if (settings.VariedColors) return settings.ColorMode == 1 ? Turn(c, cycle) : c;
+        Color main = settings.ColorMode == 0 ? settings.Color : FromHue(settings.ColorMode == 1 ? cycle : 140);
+        float light = (c.R * 0.3f + c.G * 0.59f + c.B * 0.11f) / 255;
+        return light < 0.8f ? Blend(Color.Black, main, 0.08f + light * 0.95f) : Blend(Blend(Color.Black, main, 0.84f), Color.White, (light - 0.8f) / 0.2f * 0.8f);
+    }
+
+    void Paper(Color c) { using (var b = new SolidBrush(Tone(c))) g.FillRectangle(b, page); }
+    void Box(float x, float y, float w, float h, Color c) { using (var b = new SolidBrush(Tone(c))) g.FillRectangle(b, ox + x * k, oy + y * k, w * k, h * k); }
+    // As wide as the page, whatever its shape.
+    void Band(float y, float h, Color c) { using (var b = new SolidBrush(Tone(c))) g.FillRectangle(b, page.X, oy + y * k, page.Width, h * k + (y + h >= 622 ? page.Bottom - oy - 622 * k + 1 : 0)); }
+    void Oval(float x, float y, float rx, float ry, Color c) { using (var b = new SolidBrush(Tone(c))) g.FillEllipse(b, ox + (x - rx) * k, oy + (y - ry) * k, 2 * rx * k, 2 * ry * k); }
+
+    void Poly(Color c, params float[] at)
+    {
+        var points = new PointF[at.Length / 2];
+        for (int i = 0; i < points.Length; i++) points[i] = new PointF(ox + at[2 * i] * k, oy + at[2 * i + 1] * k);
+        using (var b = new SolidBrush(Tone(c))) g.FillPolygon(b, points);
+    }
+
+    void Stroke(float x0, float y0, float x1, float y1, float thick, Color c)
+    {
+        using (var p = new Pen(Tone(c), Math.Max(1, thick * k)) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(p, ox + x0 * k, oy + y0 * k, ox + x1 * k, oy + y1 * k);
+    }
+
+    GraphicsPath Rounded(float x, float y, float w, float h, float r)
+    {
+        var path = new GraphicsPath();
+        float d = Math.Max(0.1f, Math.Min(2 * r, Math.Min(w, h))) * k, l = ox + x * k, t = oy + y * k, right = l + w * k - d, bottom = t + h * k - d;
+        path.AddArc(l, t, d, d, 180, 90);
+        path.AddArc(right, t, d, d, 270, 90);
+        path.AddArc(right, bottom, d, d, 0, 90);
+        path.AddArc(l, bottom, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    void Round(float x, float y, float w, float h, float r, Color c)
+    {
+        using (var path = Rounded(x, y, w, h, r))
+        using (var b = new SolidBrush(Tone(c))) g.FillPath(b, path);
+    }
+
+    // align: 0 from the left, 1 centered. Returns the width.
+    float Label(string text, float x, float y, float size, Color c, int align, bool bold)
+    {
+        text = Shown(text);
+        int points = (int)Math.Round(size * k);
+        if (points < 4 || text == "") return 0;
+        string key = points + (bold ? "b" : "n") + text;
+        Mask mask;
+        if (!masks.TryGetValue(key, out mask))
+        {
+            if (masks.Count > 80) masks.Clear();
+            int[] ends = Fonts.LetterEnds(face, text, points, bold, settings.Italic);
+            mask = new Mask { Width = ends[ends.Length - 1] + points, Height = points * 2 };
+            mask.Data = Fonts.Raster(face, text, points, bold, settings.Italic, mask.Width, mask.Height, points / 2);
+            masks[key] = mask;
+        }
+        g.Flush(System.Drawing.Drawing2D.FlushIntention.Sync); // the letters go straight to the pixels
+        int color = Tone(c).ToArgb(), left = (int)(ox + x * k) - (align == 1 ? mask.Width / 2 : points / 2), top = (int)(oy + y * k) - points * 6 / 10;
+        for (int r = Math.Max(0, page.Y - top); r < mask.Height && top + r < page.Bottom; r++)
+            for (int i = Math.Max(0, page.X - left); i < mask.Width && left + i < page.Right; i++)
+                if (mask.Data[r * mask.Width + i] != 0) pixels[(top + r) * width + left + i] = Mix(pixels[(top + r) * width + left + i], color, mask.Data[r * mask.Width + i]);
+        return (mask.Width - points) / k;
+    }
+
+    float Measure(string text, float size) { return Fonts.LetterEnds(face, Shown(text) + " ", Math.Max(4, (int)Math.Round(size * k)), settings.Bold, settings.Italic)[Shown(text).Length] / k; }
+
+    // Speech; the tail points down and to the left of x, y.
+    void Bubble(string text, float x, float y)
+    {
+        if (k * 20 < 4) return;
+        float w = Measure(text, 20) + 24;
+        x = Math.Min(x, (page.Right - ox) / k - w - 6);
+        Round(x - 2, y - 2, w + 4, 46, 15, Rgb(70, 60, 90));
+        Poly(Rgb(70, 60, 90), x + 10, y + 38, x + 34, y + 38, x, y + 60);
+        Round(x, y, w, 42, 13, Color.White);
+        Poly(Color.White, x + 13, y + 38, x + 30, y + 38, x + 5, y + 55);
+        Label(text, x + w / 2, y + 12, 20, Rgb(56, 48, 74), 1, settings.Bold);
+    }
+
+    void Pixels(string[] art, float x, float y, float size, Color body, bool blink)
+    {
+        int dot = Math.Max(1, (int)Math.Round(size * k)), left = (int)(ox + x * k), top = (int)(oy + y * k);
+        g.SmoothingMode = SmoothingMode.None;
+        g.PixelOffsetMode = PixelOffsetMode.None;
+        using (var fur = new SolidBrush(Tone(body)))
+        using (var eye = new SolidBrush(Tone(Rgb(30, 24, 44))))
+        using (var nose = new SolidBrush(Tone(Rgb(255, 140, 160))))
+            for (int r = 0; r < art.Length; r++)
+                for (int c = 0; c < art[r].Length; c++)
+                    if (art[r][c] != '.') g.FillRectangle(art[r][c] == 'n' ? nose : art[r][c] == 'o' && !blink ? eye : fur, left + c * dot, top + r * dot, dot, dot);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+    }
+
+    static float Sin(double a) { return (float)Math.Sin(a); }
+    static float Cos(double a) { return (float)Math.Cos(a); }
+    static float Ease(float t) { t = Math.Max(0, Math.Min(1, t)); return 1 - (1 - t) * (1 - t) * (1 - t); }
+
+    void Shop()
+    {
+        Paper(Rgb(244, 240, 232));
+        Label(Language.T("Macetas P\u00E9rez", "Potts & Pots"), 28, 28, 34, Rgb(56, 74, 62), 0, true);
+        Label(Language.T("plantas que casi se cuidan solas", "plants that almost look after themselves"), 30, 72, 18, Rgb(128, 136, 124), 0, settings.Bold);
+        Color green = Rgb(92, 160, 104), leaf = Rgb(74, 142, 96), petal = Rgb(236, 132, 156);
+        string[] names = { Language.T("Cactus  7 \u20AC", "Cactus  7"), Language.T("Aloe  9 \u20AC", "Aloe  9"), Language.T("Margarita  5 \u20AC", "Daisy  5") };
+        for (int i = 0; i < 3; i++)
+        {
+            float x = 28 + i * 224, m = x + 105, y = 104, sway = 3 * Sin(now * 1.6 + i * 2);
+            Round(x, y, 211, 184, 8, Rgb(228, 226, 212));
+            if (i == 0) { Stroke(m, y + 42, m, y + 88, 28, green); Stroke(m - 28, y + 54, m - 28, y + 70, 12, green); Stroke(m - 28, y + 70, m, y + 70, 9, green); }
+            else if (i == 1) for (int a = -50; a <= 50; a += 25) { double q = (a + sway * 2) * Math.PI / 180; Stroke(m, y + 90, m + 62 * Sin(q), y + 90 - 62 * Cos(q), 9, leaf); }
+            else
+            {
+                Stroke(m, y + 90, m + sway, y + 44, 6, leaf);
+                for (int a = 0; a < 6; a++) Oval(m + sway + 17 * Cos(a * Math.PI / 3), y + 40 + 17 * Sin(a * Math.PI / 3), 10, 10, petal);
+                Oval(m + sway, y + 40, 9, 9, Rgb(250, 206, 100));
+            }
+            Poly(Rgb(198, 112, 78), m - 30, y + 90, m + 30, y + 90, m + 22, y + 130, m - 22, y + 130);
+            Label(names[i], m, y + 150, 18, Rgb(86, 100, 88), 1, settings.Bold);
+        }
+        float bx = 232, by = 526;
+        if (stage == 0) Box(bx, by, 250, 66, Rgb(150, 150, 150));
+        else
+        {
+            by -= Math.Abs(Sin(now * 3.9)) * 12;
+            float turn = now * 0.25f % 1;
+            using (var path = Rounded(bx, by, 250, 66, 33))
+            using (var b = new LinearGradientBrush(new RectangleF(ox + (bx - turn * 500) * k, oy, 500 * k, 100), Color.Black, Color.White, 0f))
+            {
+                Color pink = Tone(Rgb(255, 128, 170)), gold = Tone(Rgb(255, 200, 84));
+                b.InterpolationColors = new ColorBlend { Colors = new[] { pink, gold, pink }, Positions = new[] { 0, 0.5f, 1 } };
+                g.FillPath(b, path);
+            }
+        }
+        Label(Language.T("Comprar", "Buy") + (stage == 0 ? "" : " :)"), bx + 125, by + 22, 26, stage == 0 ? Rgb(225, 225, 225) : Color.White, 1, true);
+        Color[] furs = { Rgb(238, 168, 92), Rgb(150, 146, 166), Rgb(196, 178, 214), Rgb(92, 84, 110), Rgb(206, 140, 96) };
+        if (stage < 2) return;
+        float drop = stage > 2 ? 0 : (1 - Ease(since / 0.4f)) * 160;
+        int dot = Math.Max(1, (int)Math.Round(7 * k));
+        Pixels(Cat, bx + 80, by - 12 * dot / k - drop, 7, furs[0], now % 3.1f < 0.14f);
+        if (stage == 3 && since > 0.3f)
+            Bubble((int)(since / 2.6f) % 3 == 0 ? Language.T("\u00BFOtro cactus?", "Another cactus?") : (int)(since / 2.6f) % 3 == 1 ? Language.T("\u00BFEn serio?", "Really?") : Language.T("T\u00FA sabr\u00E1s.", "If you say so."), bx + 186, by - 112);
+        if (stage < 4) return;
+        float[] at = { .03f, .82f, .16f, .87f, .80f, .85f, .92f, .80f, .05f, .26f, .36f, .27f, .68f, .26f, .88f, .03f, .70f, .04f, .14f, .66f, .84f, .64f, .27f, .80f, .58f, .05f };
+        for (int i = 0; i < 13; i++)
+        {
+            float age = since - 0.15f - i * 0.13f;
+            if (age < 0) continue;
+            Pixels(Cat, at[2 * i] * 655, at[2 * i + 1] * 564 - Math.Abs(Sin(now * 4.2 + i)) * 7 + (1 - Ease(age / 0.2f)) * 24, i % 3 == 0 ? 5 : 4, furs[(i + 1) % 5], (now + i * 0.37f) % 2.7f < 0.14f);
+        }
+    }
+
+    float turned = 610; // minutes shown by the clock
+
+    void Clock()
+    {
+        if (stage == 0)
+        {
+            Paper(Rgb(226, 226, 226));
+            Box(207, 240, 300, 120, Rgb(200, 200, 200));
+            Label("10:10", 357, 268, 64, Rgb(120, 120, 120), 1, settings.Bold);
+            return;
+        }
+        turned += stage == 1 ? 1 / 60f : stage == 2 ? 9 * Ease(since) : stage == 3 ? -9 * Ease(since) : -0.4f;
+        if (turned < 0) turned += 720;
+        if (turned >= 720) turned -= 720;
+        Paper(Rgb(58, 76, 118));
+        for (int i = 0; i < 9; i++) Box(20 + i * 80, -600, 3, 1900, Rgb(66, 85, 129));
+        float x = 357, y = 330;
+        // The house of the cuckoo, above the face.
+        Poly(Rgb(126, 78, 56), x - 230, y - 150, x, y - 312, x + 230, y - 150);
+        Round(x - 196, y - 176, 392, 420, 18, Rgb(150, 94, 66));
+        float swing = 0.32f * Sin(now * 3);
+        Stroke(x, y + 170, x + 90 * Sin(swing), y + 170 + 90 * Cos(swing), 7, Rgb(226, 178, 88));
+        Oval(x + 100 * Sin(swing), y + 170 + 96 * Cos(swing), 22, 22, Rgb(244, 200, 104));
+        Oval(x, y, 178, 178, Rgb(226, 178, 88));
+        Oval(x, y, 164, 164, Rgb(250, 244, 230));
+        for (int i = 0; i < 12; i++) { float s = Sin(i * Math.PI / 6), c = Cos(i * Math.PI / 6), from = i % 3 == 0 ? 126 : 138; Stroke(x + from * s, y - from * c, x + 148 * s, y - 148 * c, i % 3 == 0 ? 9 : 5, Rgb(84, 62, 58)); }
+        double hour = turned / 720 * 2 * Math.PI, minute = turned % 60 / 60 * 2 * Math.PI, second = Math.Floor(now * (stage >= 3 ? -1 : 1)) / 60 * 2 * Math.PI;
+        Stroke(x, y, x + 82 * Sin(hour), y - 82 * Cos(hour), 13, Rgb(62, 48, 56));
+        Stroke(x, y, x + 122 * Sin(minute), y - 122 * Cos(minute), 8, Rgb(62, 48, 56));
+        Stroke(x - 24 * Sin(second), y + 24 * Cos(second), x + 130 * Sin(second), y - 130 * Cos(second), 3, Rgb(222, 86, 86));
+        Oval(x, y, 11, 11, Rgb(222, 86, 86));
+        // The little door and who lives there.
+        Round(x - 34, y - 262, 68, 72, 30, Rgb(64, 40, 36));
+        if (stage < 4) { Round(x - 28, y - 256, 56, 62, 26, Rgb(182, 122, 82)); Oval(x + 14, y - 224, 4, 4, Rgb(244, 200, 104)); return; }
+        float beat = since % 5, outside = Ease(beat / 0.35f) * Ease((4.2f - beat) / 0.35f);
+        if (outside <= 0.02f) return;
+        float bx = x + 6 * outside, by = y - 222 + 6 * outside + (beat > 0.5f && beat < 1.4f ? 5 * Sin(beat * 22) : 0), z = 0.55f + 0.75f * outside;
+        Oval(bx, by, 24 * z, 26 * z, Rgb(104, 178, 204));
+        Oval(bx, by + 9 * z, 15 * z, 15 * z, Rgb(236, 240, 232));
+        Poly(Rgb(250, 184, 74), bx - 7 * z, by - 6 * z, bx + 7 * z, by - 6 * z, bx, by + 5 * z);
+        Oval(bx - 9 * z, by - 11 * z, 3.4f * z, 3.4f * z, Rgb(30, 24, 44));
+        Oval(bx + 9 * z, by - 11 * z, 3.4f * z, 3.4f * z, Rgb(30, 24, 44));
+        Poly(Rgb(214, 62, 84), bx, by + 11 * z, bx - 13 * z, by + 4 * z, bx - 13 * z, by + 18 * z);
+        Poly(Rgb(214, 62, 84), bx, by + 11 * z, bx + 13 * z, by + 4 * z, bx + 13 * z, by + 18 * z);
+        if (outside > 0.95f) Bubble((int)(since / 5) % 2 == 0 ? Language.T("Buenas tardes.", "Good evening.") : Language.T("Cu-c\u00FA, si me permite.", "Cuckoo, if I may."), bx + 56, by - 62);
+    }
+
+    void Tasks()
+    {
+        bool pretty = stage > 0;
+        Paper(pretty ? Rgb(236, 240, 250) : Color.White);
+        if (pretty) Band(0, 100, Rgb(98, 110, 214));
+        Label(Language.T("Tareas de hoy", "Today's tasks"), 34, 40, 34, pretty ? Color.White : Rgb(90, 90, 90), 0, true);
+        if (stage >= 3) // the face of the list
+        {
+            float fx = 500, fy = 52 + 3 * Sin(now * 5);
+            Oval(fx, fy, 34, 34, Rgb(255, 214, 110));
+            bool shut = now % 2.9f < 0.14f;
+            Oval(fx - 12, fy - 7, 4, shut ? 1 : 6, Rgb(56, 44, 60));
+            Oval(fx + 12, fy - 7, 4, shut ? 1 : 6, Rgb(56, 44, 60));
+            using (var p = new Pen(Tone(Rgb(56, 44, 60)), Math.Max(1, 4 * k))) g.DrawArc(p, ox + (fx - 15) * k, oy + (fy - 9) * k, 30 * k, 26 * k, 20, 140);
+        }
+        string[] names = { Language.T("Regar el cactus", "Water the cactus"), Language.T("Contestar correos", "Answer the emails"), Language.T("Ordenar el caj\u00F3n", "Tidy the drawer"), Language.T("Llamar al dentista", "Call the dentist") };
+        Color[] marks = { Rgb(240, 128, 128), Rgb(246, 182, 84), Rgb(98, 190, 140), Rgb(120, 150, 240) };
+        for (int i = 0; i < 4; i++)
+        {
+            float y = 134 + i * 112, x = 34;
+            if (!pretty) { Label("- " + names[i], x, y + 20, 26, Rgb(110, 110, 110), 0, settings.Bold); continue; }
+            bool gone = false;
+            if (stage == 4) // they stand up and leave
+            {
+                float age = since - 0.3f - i * 0.55f;
+                if (age > 0) { x += 60 * age + 420 * age * age; y -= Math.Abs(Sin(age * 16)) * 10; }
+                gone = x > (page.Right - ox) / k + 20;
+                if (age > -0.4f && !gone)
+                    for (int leg = 0; leg < 2; leg++)
+                    {
+                        float step = age > 0 ? 16 * Sin(age * 18 + leg * Math.PI) : 0, lx = x + 180 + leg * 230;
+                        Stroke(lx, y + 82, lx + step, y + 106, 7, Rgb(70, 78, 130));
+                        Stroke(lx + step, y + 106, lx + step + 12, y + 106, 7, Rgb(70, 78, 130));
+                    }
+            }
+            if (gone) continue;
+            Round(x, y + 4, 647, 88, 16, Rgb(206, 214, 236));
+            Round(x, y, 647, 86, 16, Color.White);
+            bool ticked = stage >= 2 && stage < 4 && ((int)(now * 1.2f) + i * 3) % 5 < 3;
+            Round(x + 24, y + 23, 40, 40, 10, marks[i]);
+            if (!ticked) Round(x + 29, y + 28, 30, 30, 7, Color.White);
+            else { Stroke(x + 34, y + 44, x + 41, y + 52, 6, Color.White); Stroke(x + 41, y + 52, x + 54, y + 34, 6, Color.White); }
+            Label(names[i], x + 88, y + 31, 26, ticked ? Rgb(160, 168, 190) : Rgb(60, 66, 96), 0, settings.Bold);
+        }
+        if (stage == 3 && since > 0.4f)
+        {
+            string[] cheers = { Language.T("\u00A1T\u00FA puedes!", "You can do it!"), Language.T("\u00A1Ya casi!", "Almost there!"), Language.T("\u00A1Qu\u00E9 letra!", "Nice writing!") };
+            Bubble(cheers[(int)(since / 2.2f) % 3], 540, 4);
+        }
+        if (stage == 4 && since > 4)
+        {
+            Label(Language.T("Nada que hacer.", "Nothing to do."), 357, 300, 34, Rgb(98, 110, 214), 1, true);
+            for (int i = 0; i < 3; i++) { float up = (now * 0.5f + i / 3f) % 1; Label("z", 400 + 60 * up + i * 8, 250 - 90 * up, 20 + 14 * up, Rgb(140, 150, 220), 1, true); }
+        }
+    }
+
+    void Weather()
+    {
+        bool rain = stage == 0;
+        Paper(rain ? Rgb(140, 148, 160) : Rgb(120, 200, 246));
+        int[] degrees = { 9, 24, 38, 31, 28 };
+        int shownDegrees = stage == 0 ? 9 : (int)(degrees[stage - 1] + (degrees[stage] - degrees[stage - 1]) * Ease(since));
+        if (!rain)
+        {
+            float rise = 110 * (stage == 1 ? 1 - Ease(since / 1.2f) : 0), sx = 540, sy = 140 + rise * 4;
+            for (int i = 0; i < 12; i++) { double a = i * Math.PI / 6 + now * 0.4; float len = 104 + 7 * Sin(now * 3 + i); Stroke(sx + 82 * Cos(a), sy + 82 * Sin(a), sx + len * Cos(a), sy + len * Sin(a), 9, Rgb(255, 222, 120)); }
+            Oval(sx, sy, 66, 66, Rgb(255, 214, 84));
+        }
+        // Clouds: over the rain, or leaving.
+        for (int i = 0; i < 3; i++)
+        {
+            float cx = rain ? 270 + i * 175 + 12 * Sin(now * 0.5 + i) : (now * (9 + 4 * i) + i * 300) % 960 - 120, cy = rain ? 190 + i % 2 * 44 : 200 + i * 40;
+            Color c = rain ? Rgb(196, 202, 212) : Color.White;
+            float z = rain ? 1.15f : 0.5f;
+            Oval(cx, cy, 60 * z, 44 * z, c); Oval(cx - 50 * z, cy + 14 * z, 40 * z, 30 * z, c); Oval(cx + 52 * z, cy + 14 * z, 44 * z, 32 * z, c);
+        }
+        if (rain)
+            for (int i = 0; i < 46; i++)
+            {
+                float fall = (now * 0.9f + i * 0.377f) % 1, x = (i * 97) % 715 - 20 * fall, y = 250 + 380 * fall;
+                Stroke(x, y, x - 5, y + 18, 3, Rgb(190, 214, 240));
+            }
+        Label(shownDegrees + "\u00B0", 34, 40, 72, Color.White, 0, true);
+        Label(rain ? Language.T("Lluvia", "Rain") : stage == 2 ? Language.T("Mucho sol", "Very sunny") : Language.T("Sol", "Sunny"), 38, 130, 26, Color.White, 0, settings.Bold);
+        if (stage < 2) { if (!rain) { Oval(140, 700, 330, 170, Rgb(126, 196, 116)); Oval(560, 720, 380, 180, Rgb(104, 178, 104)); } return; }
+        float beach = stage == 2 ? (1 - Ease(since / 0.8f)) * 200 : 0;
+        if (stage >= 3)
+        {
+            float tide = stage == 3 ? (1 - Ease(since / 1.5f)) * 240 : 0;
+            Band(370 + tide, 260, Rgb(58, 150, 206));
+            float bob = 5 * Sin(now * 1.8), boat = 250 + 60 * Sin(now * 0.25);
+            if (stage == 4) Whale(400, 384, now);
+            Poly(Color.White, boat, 292 + bob + tide, boat, 366 + bob + tide, boat + 50, 366 + bob + tide);
+            Poly(Rgb(236, 110, 96), boat - 8, 306 + bob + tide, boat - 8, 366 + bob + tide, boat - 38, 366 + bob + tide);
+            Poly(Rgb(140, 84, 60), boat - 56, 374 + bob + tide, boat + 62, 374 + bob + tide, boat + 40, 402 + bob + tide, boat - 38, 402 + bob + tide);
+            for (int row = 0; row < 3; row++)
+                for (int i = -1; i < 9; i++)
+                {
+                    float x = i * 90 + (now * (18 + 8 * row) + row * 40) % 90, y = 396 + row * 34 + 4 * Sin(now * 2 + i + row) + tide;
+                    Oval(x + 45, y, 34, 5, row == 0 ? Rgb(96, 180, 226) : Rgb(80, 168, 218));
+                }
+        }
+        Oval(357, 730 + beach, 700, 236, Rgb(244, 216, 150));
+        float px = 170, py = 420 + beach;
+        Stroke(px + 26, py - 60, px, py + 148, 8, Rgb(250, 246, 236));
+        for (int i = 0; i < 6; i++)
+        {
+            double a = Math.PI * (1 + i / 6.0) + 0.12, b = a + Math.PI / 6;
+            Poly(i % 2 == 0 ? Rgb(236, 96, 100) : Rgb(252, 246, 236), px + 26, py - 62, px + 26 + 128 * Cos(a), py - 20 + 96 * Sin(a), px + 26 + 128 * Cos((a + b) / 2), py - 20 + 104 * Sin((a + b) / 2), px + 26 + 128 * Cos(b), py - 20 + 96 * Sin(b));
+        }
+        Poly(Rgb(98, 190, 170), px + 60, py + 134, px + 210, py + 122, px + 226, py + 142, px + 72, py + 156);
+    }
+
+    void Whale(float x, float y, float time)
+    {
+        float up = Ease(since / 1.2f), dip = 8 * Sin(time * 1.4);
+        y += (1 - up) * 190 + dip;
+        Color skin = Rgb(74, 92, 150);
+        Oval(x + 100, y, 120, 74, skin);
+        float tail = 10 * Sin(time * 3);
+        Stroke(x + 205, y + 6, x + 252, y - 40 + tail, 22, skin);
+        Oval(x + 238, y - 56 + tail, 26, 12, skin);
+        Oval(x + 276, y - 50 + tail, 26, 12, skin);
+        Oval(x + 78, y + 34, 84, 34, Rgb(222, 230, 240));
+        Oval(x + 24, y - 6, 7, time % 3.3f < 0.14f ? 1 : 8, Rgb(24, 24, 44));
+        Oval(x + 40, y + 12, 9, 5, Rgb(240, 150, 170));
+        for (int i = 0; i < 8; i++) // the spout
+        {
+            float t = (time * 1.2f + i / 8f) % 1, side = i % 2 == 0 ? -1 : 1;
+            Oval(x + 92 + side * 44 * t, y - 76 - 90 * t + 100 * t * t, 5, 6, Rgb(196, 230, 250));
+        }
+        if (since > 1.3f) Bubble((int)(since / 3) % 2 == 0 ? Language.T("\u00A1Buenas!", "Hello there!") : Language.T("\u00A1Est\u00E1 buen\u00EDsima!", "The water is lovely!"), x + 70, y - 200 - dip);
+    }
+
+    public override void Step()
+    {
+        tick++;
+        if (phase == 2)
+        {
+            Fade(desktop, 70);
+            if (++clock < 14) return;
+            SetColors();
+            FillDesktop(0, 0, width, height);
+            Begin();
+            return;
+        }
+        bool repaint = Cycle();
+        for (int i = 0; i < windows.Count; i++)
+        {
+            var w = windows[i];
+            if (!Unfold(w)) continue;
+            if (repaint) Repaint(w);
+            if (w.Tool == Tool.Preview) { ShowPreview(w); continue; }
+            if (w.Tool == Tool.Chat) { ending = !Talk(); ShowChat(w); }
+            else if (w.Tool == Tool.Plan) ShowPlan(w);
+            else ShowConsole(w);
+            Draw(w);
+        }
+        if (!ending) clock = 0;
+        else if (++clock > 200) { phase = 2; clock = 0; }
+    }
+}
+
 static class FullScreen
 {
     static readonly List<Form> forms = new List<Form>();
@@ -2930,7 +5028,7 @@ class PreviewPanel : Control
 
 class SettingsForm : Form
 {
-    readonly Panel options = new Panel { Location = new Point(0, 160), Size = new Size(360, 446) };
+    readonly Panel options = new Panel { Location = new Point(0, 194), Size = new Size(360, 446) };
 
     public SettingsForm()
     {
@@ -2939,39 +5037,47 @@ class SettingsForm : Form
         Font = new Font("Segoe UI", 9f);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(820, 656);
+        ClientSize = new Size(820, 690);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
 
         // The presets and "Personalizado", which shows the detailed options below.
         var classic = Radio(Language.T("C\u00F3digo cl\u00E1sico", "Classic code"), 10, !s.Advanced && s.Preset == 0);
-        var elven = Radio(Language.T("Grabado \u00E9lfico", "Elvish engraving"), 34, !s.Advanced && s.Preset == 1);
-        var holo = Radio(Language.T("Holograma", "Hologram"), 58, !s.Advanced && s.Preset == 2);
-        var stone = Radio(Language.T("Runas de piedra", "Stone runes"), 82, !s.Advanced && s.Preset == 3);
-        var tube = Radio(Language.T("Terminal retro", "Retro terminal"), 106, !s.Advanced && s.Preset == 4);
-        var own = Radio(Language.T("Personalizado", "Custom"), 130, s.Advanced);
+        var elven = Radio(Language.T("Grabado \u00E9lfico", "Elvish engraving"), 32, !s.Advanced && s.Preset == 1);
+        var holo = Radio(Language.T("Holograma", "Hologram"), 54, !s.Advanced && s.Preset == 2);
+        var stone = Radio(Language.T("Runas de piedra", "Stone runes"), 76, !s.Advanced && s.Preset == 3);
+        var tube = Radio(Language.T("Terminal retro", "Retro terminal"), 98, !s.Advanced && s.Preset == 4);
+        var hacker = Radio("Hacker", 120, !s.Advanced && s.Preset == 5);
+        var vibe = Radio("Vibe coding", 142, !s.Advanced && s.Preset == 6);
+        var own = Radio(Language.T("Personalizado", "Custom"), 164, s.Advanced);
 
         // Below the list: what the chosen preset looks like and who made its font.
-        var presetNote = new LinkLabel { Location = new Point(34, 162), Size = new Size(326, 36), ForeColor = SystemColors.GrayText };
+        var presetNote = new LinkLabel { Location = new Point(34, 196), Size = new Size(326, 36), ForeColor = SystemColors.GrayText };
         Controls.Add(presetNote);
-        var elvenFont = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 32), Width = 206 };
+        var elvenFont = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(150, 30), Width = 206 };
         elvenFont.Items.AddRange(new object[] { Language.T("Letra: Alcarin", "Lettering: Alcarin"), Language.T("Letra: Artano (caligr\u00E1fica)", "Lettering: Artano (calligraphic)") });
         elvenFont.SelectedIndex = s.ElvishFont;
         Controls.Add(elvenFont);
-        var presetGet = SmallButton(Language.T("Descargar", "Download"), 34, 204, 100);
-        var presetAdd = SmallButton(Language.T("A\u00F1adir archivo...", "Add file..."), 140, 204, 120);
+        var presetGet = SmallButton(Language.T("Descargar", "Download"), 34, 238, 100);
+        var presetAdd = SmallButton(Language.T("A\u00F1adir archivo...", "Add file..."), 140, 238, 120);
 
         var speed = Slider(Language.T("Velocidad", "Speed"), 0, 1, 10, s.Speed);
         var density = Slider(Language.T("Densidad", "Density"), 28, 1, 10, s.Density);
         var size = Slider(Language.T("Tama\u00F1o de letra", "Letter size"), 56, 10, 40, s.Size);
         var direction = Choice(Language.T("Direcci\u00F3n", "Direction"), 88, s.Direction, Language.T("Hacia abajo", "Down"), Language.T("Hacia arriba", "Up"), Language.T("Hacia la derecha", "Right"), Language.T("Hacia la izquierda", "Left"));
-        var effect = Choice(Language.T("Estilo", "Style"), 116, s.Effect, Language.T("Lluvia: golpe y estela", "Rain: bright head and trail"), Language.T("Grabado: surge y se desvanece", "Engraving: fades in and out"), Language.T("Fuego: se traza con brasas", "Fire: traced with embers"), Language.T("Holograma: ambiente luminoso", "Hologram: lit backdrop"), Language.T("Holograma: fondo plano", "Hologram: plain background"), Language.T("Runas: talladas en piedra", "Runes: carved in stone"), Language.T("Terminal: monitor antiguo", "Terminal: old monitor"));
+        var effect = Choice(Language.T("Estilo", "Style"), 116, s.Effect, Language.T("Lluvia: golpe y estela", "Rain: bright head and trail"), Language.T("Grabado: surge y se desvanece", "Engraving: fades in and out"), Language.T("Fuego: se traza con brasas", "Fire: traced with embers"), Language.T("Holograma: ambiente luminoso", "Hologram: lit backdrop"), Language.T("Holograma: fondo plano", "Hologram: plain background"), Language.T("Runas: talladas en piedra", "Runes: carved in stone"), Language.T("Terminal: monitor antiguo", "Terminal: old monitor"), Language.T("Hacker: ventanas de c\u00F3digo", "Hacker: code windows"), Language.T("Vibe coding: asistente", "Vibe coding: assistant"));
         var lettersLabel = AddLabel(Language.T("Letras", "Spacing"), 144);
         var letters = Choice(null, 144, s.Joined ? 1 : 0, Language.T("En cuadr\u00EDcula", "On a grid"), Language.T("Unidas, como escritura", "Joined, like handwriting"));
         // The terminal does not use the spacing, so its own option takes that place.
         var curved = new CheckBox { Text = Language.T("Pantalla curvada", "Curved screen"), Checked = s.Curved, AutoSize = true, Location = new Point(135, 143) };
         options.Controls.Add(curved);
+        // Nor do the desktops with windows.
+        var windowsLabel = AddLabel(Language.T("Ventanas", "Windows"), 144);
+        var windows = Choice(null, 144, s.Windows - 1, "1", "2", "3", "4");
+        windows.Width = 50;
+        var varied = new CheckBox { Text = Language.T("Colores variados", "Varied colors"), Checked = s.VariedColors, AutoSize = true, Location = new Point(200, 143) };
+        options.Controls.Add(varied);
         var mode = Choice(Language.T("Modo de color", "Color mode"), 172, s.ColorMode, Language.T("Un color fijo", "Single color"), Language.T("Cambiante (todo a la vez)", "Cycling (all together)"), Language.T("Arco\u00EDris (cada letra)", "Rainbow (each letter)"));
 
         var colorLabel = AddLabel("Color", 202);
@@ -2983,8 +5089,11 @@ class SettingsForm : Form
         back.Left = 270;
         back.Width = color.Width = 75;
 
-        var style = Choice(Language.T("Fuente", "Font"), 234, s.FontName == "" ? 0 : s.FontName == Settings.Elvish ? 1 : s.FontName == Settings.Calligraphic ? 2 : s.FontName == Settings.Aurebesh ? 3 : s.FontName == Settings.Runes ? 4 : s.FontName == Settings.Terminal ? 5 : 6,
-                           Language.T("Cl\u00E1sica", "Classic"), Language.T("\u00C9lfica (Alcarin)", "Elvish (Alcarin)"), Language.T("\u00C9lfica (Artano)", "Elvish (Artano)"), Language.T("Holograma (Aurebesh)", "Hologram (Aurebesh)"), Language.T("Piedra (runas)", "Stone (runes)"), Language.T("Terminal (VT323)", "Terminal (VT323)"), Language.T("Personalizada", "Custom"));
+        // In the order of the list; the last one is any other font.
+        string[] styles = { "", Settings.Elvish, Settings.Calligraphic, Settings.Aurebesh, Settings.Runes, Settings.Terminal, Settings.Code };
+        int chosen = Array.IndexOf(styles, s.FontName);
+        var style = Choice(Language.T("Fuente", "Font"), 234, chosen < 0 ? styles.Length : chosen,
+                           Language.T("Cl\u00E1sica", "Classic"), Language.T("\u00C9lfica (Alcarin)", "Elvish (Alcarin)"), Language.T("\u00C9lfica (Artano)", "Elvish (Artano)"), Language.T("Holograma (Aurebesh)", "Hologram (Aurebesh)"), Language.T("Piedra (runas)", "Stone (runes)"), Language.T("Terminal (VT323)", "Terminal (VT323)"), Language.T("C\u00F3digo (JetBrains Mono)", "Code (JetBrains Mono)"), Language.T("Personalizada", "Custom"));
         var systemLabel = AddLabel(Language.T("Fuente del sistema", "System font"), 264);
         var fonts = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(135, 260), Width = 175, DropDownWidth = 260 };
         foreach (string family in Fonts.Families()) fonts.Items.Add(family);
@@ -3011,7 +5120,7 @@ class SettingsForm : Form
         options.Controls.Add(download);
         options.Controls.Add(addFile);
 
-        var textMode = Choice(Language.T("Texto", "Text"), 328, s.TextMode, Language.T("Aleatorio", "Random"), Language.T("Relato \u00E9lfico", "Elvish tale"), Language.T("Texto propio", "Your own text"), Language.T("Informes del holograma", "Hologram reports"), Language.T("Versos de las runas", "Verses of the runes"), Language.T("Registros del terminal", "Terminal logs"));
+        var textMode = Choice(Language.T("Texto", "Text"), 328, s.TextMode, Language.T("Aleatorio", "Random"), Language.T("Relato \u00E9lfico", "Elvish tale"), Language.T("Texto propio", "Your own text"), Language.T("Informes del holograma", "Hologram reports"), Language.T("Versos de las runas", "Verses of the runes"), Language.T("Registros del terminal", "Terminal logs"), "Lorem ipsum", Language.T("Programas del hacker", "Hacker programs"), Language.T("Charlas con el asistente", "Chats with the assistant"));
         AddLabel(Language.T("Caracteres", "Characters"), 358);
         var set = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(135, 354), Width = 210 };
         set.Items.AddRange(new object[] { Language.T("Los de la fuente", "From the font"), Language.T("Binario", "Binary"), Language.T("Letras y n\u00FAmeros", "Letters and numbers"), Language.T("Personalizados", "Custom") });
@@ -3048,35 +5157,36 @@ class SettingsForm : Form
         options.Controls.Add(bold);
         options.Controls.Add(italic);
         Controls.Add(options);
-        // The hologram, the stone and the terminal always write in lines, from top to bottom.
+        // The hologram, the stone, the terminal and the desktop always write in lines, from top to bottom.
         EventHandler limits = delegate
         {
             direction.Enabled = effect.SelectedIndex < 3;
             letters.Enabled = direction.Enabled && direction.SelectedIndex >= 2;
             curved.Visible = effect.SelectedIndex == 6;
-            letters.Visible = lettersLabel.Visible = !curved.Visible;
+            windows.Visible = windowsLabel.Visible = varied.Visible = effect.SelectedIndex >= 7;
+            letters.Visible = lettersLabel.Visible = effect.SelectedIndex < 6;
         };
         limits(null, EventArgs.Empty);
         direction.SelectedIndexChanged += limits;
         effect.SelectedIndexChanged += limits;
 
-        var monitors = new CheckBox { Text = Language.T("Mostrar en todos los monitores", "Show on all monitors"), Checked = s.AllMonitors, AutoSize = true, Location = new Point(15, 620) };
+        var monitors = new CheckBox { Text = Language.T("Mostrar en todos los monitores", "Show on all monitors"), Checked = s.AllMonitors, AutoSize = true, Location = new Point(15, 654) };
         Controls.Add(monitors);
-        var preview = new PreviewPanel { Location = new Point(365, 15), Size = new Size(440, 586) };
+        var preview = new PreviewPanel { Location = new Point(365, 15), Size = new Size(440, 620) };
         Controls.Add(preview);
-        var full = new Button { Text = Language.T("Ver a pantalla completa", "View full screen"), Location = new Point(365, 616), Size = new Size(170, 27) };
+        var full = new Button { Text = Language.T("Ver a pantalla completa", "View full screen"), Location = new Point(365, 650), Size = new Size(170, 27) };
         Controls.Add(full);
-        var ok = new Button { Text = Language.T("Aceptar", "OK"), Location = new Point(635, 616), Size = new Size(80, 27) };
-        var cancel = new Button { Text = Language.T("Cancelar", "Cancel"), Location = new Point(725, 616), Size = new Size(80, 27), DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = Language.T("Aceptar", "OK"), Location = new Point(635, 650), Size = new Size(80, 27) };
+        var cancel = new Button { Text = Language.T("Cancelar", "Cancel"), Location = new Point(725, 650), Size = new Size(80, 27), DialogResult = DialogResult.Cancel };
 
         // The fonts with an author to credit, in the order of the "Fuente" list.
-        string[] names = { Fonts.Film, Fonts.Elvish, Fonts.Artano, Fonts.Aurebesh, Fonts.Runes, Fonts.Terminal };
-        string[] authors = { Fonts.FilmAuthor, Fonts.ElvishAuthor, Fonts.ArtanoAuthor, Fonts.AurebeshAuthor, Fonts.RunesAuthor, Fonts.TerminalAuthor };
-        string[] pages = { Fonts.FilmPage, Fonts.ElvishPage, Fonts.ArtanoPage, Fonts.AurebeshPage, Fonts.RunesPage, Fonts.TerminalPage };
-        string[] prefixes = { "MatrixCodeNfi", "AlcarinTengwar", "TengwarArtano", "AurebeshAF", "CalligraphyDragonRunes", "VT323" };
+        string[] names = { Fonts.Film, Fonts.Elvish, Fonts.Artano, Fonts.Aurebesh, Fonts.Runes, Fonts.Terminal, Fonts.Code };
+        string[] authors = { Fonts.FilmAuthor, Fonts.ElvishAuthor, Fonts.ArtanoAuthor, Fonts.AurebeshAuthor, Fonts.RunesAuthor, Fonts.TerminalAuthor, Fonts.CodeAuthor };
+        string[] pages = { Fonts.FilmPage, Fonts.ElvishPage, Fonts.ArtanoPage, Fonts.AurebeshPage, Fonts.RunesPage, Fonts.TerminalPage, Fonts.CodePage };
+        string[] prefixes = { "MatrixCodeNfi", "AlcarinTengwar", "TengwarArtano", "AurebeshAF", "CalligraphyDragonRunes", "VT323", "JetBrainsMono" };
         Func<int, bool> available = font => font == 0 ? Fonts.FilmAvailable : font == 1 ? Fonts.ElvishAvailable
-            : font == 2 ? Fonts.ArtanoAvailable : font == 3 ? Fonts.AurebeshAvailable : font == 4 ? Fonts.RunesAvailable : Fonts.TerminalAvailable;
-        Func<int> presetFont = () => elven.Checked ? 1 + elvenFont.SelectedIndex : holo.Checked ? 3 : stone.Checked ? 4 : tube.Checked ? 5 : 0;
+            : font == 2 ? Fonts.ArtanoAvailable : font == 3 ? Fonts.AurebeshAvailable : font == 4 ? Fonts.RunesAvailable : font == 5 ? Fonts.TerminalAvailable : Fonts.CodeAvailable;
+        Func<int> presetFont = () => elven.Checked ? 1 + elvenFont.SelectedIndex : holo.Checked ? 3 : stone.Checked ? 4 : tube.Checked ? 5 : hacker.Checked || vibe.Checked ? 6 : 0;
         // FontSpace refuses downloads from programs, so the film font can only be fetched in the browser.
         Func<int, string> getText = font => font == 0 ? Language.T("Ir a la web", "Visit website") : Language.T("Descargar", "Download");
 
@@ -3088,6 +5198,8 @@ class SettingsForm : Form
                     : holo.Checked ? Language.T("L\u00EDneas de informaci\u00F3n proyectadas en el aire.", "Lines of information projected in the air.")
                     : stone.Checked ? Language.T("Runas que se tallan en la roca, brillando.", "Glowing runes that carve themselves in rock.")
                     : tube.Checked ? Language.T("Un monitor antiguo que escribe solo.", "An old monitor, typing on its own.")
+                    : hacker.Checked ? Language.T("C\u00F3digo a toda velocidad entre ventanas.", "Code at full speed among busy windows.")
+                    : vibe.Checked ? Language.T("Pides cambios y un asistente los programa.", "You ask, and an assistant writes the code.")
                     : Language.T("Lluvia verde que cae, como en la pel\u00EDcula.", "Green code falling down the screen."),
                    (here ? Language.T("Fuente de ", "Font by ") : Language.T("Falta la fuente de ", "Missing the font by ")) + authors[font] + ".", authors[font]);
             presetNote.Visible = preset;
@@ -3095,7 +5207,7 @@ class SettingsForm : Form
             presetGet.Text = getText(font);
 
             int pick = style.SelectedIndex;
-            bool system = pick == 6;
+            bool system = pick == styles.Length;
             systemLabel.Visible = fonts.Visible = browse.Visible = system;
             hint.Visible = !system;
             here = system || available(pick);
@@ -3112,9 +5224,9 @@ class SettingsForm : Form
             s.TextMode = textMode.SelectedIndex; s.OwnText = ownText;
             s.AllMonitors = monitors.Checked;
             s.Advanced = own.Checked;
-            if (!own.Checked) s.Preset = elven.Checked ? 1 : holo.Checked ? 2 : stone.Checked ? 3 : tube.Checked ? 4 : 0;
-            s.FontName = style.SelectedIndex == 0 ? "" : style.SelectedIndex == 1 ? Settings.Elvish
-                : style.SelectedIndex == 2 ? Settings.Calligraphic : style.SelectedIndex == 3 ? Settings.Aurebesh : style.SelectedIndex == 4 ? Settings.Runes : style.SelectedIndex == 5 ? Settings.Terminal : (string)fonts.SelectedItem;
+            if (!own.Checked) s.Preset = elven.Checked ? 1 : holo.Checked ? 2 : stone.Checked ? 3 : tube.Checked ? 4 : hacker.Checked ? 5 : vibe.Checked ? 6 : 0;
+            s.FontName = style.SelectedIndex < styles.Length ? styles[style.SelectedIndex] : (string)fonts.SelectedItem;
+            s.Windows = windows.SelectedIndex + 1; s.VariedColors = varied.Checked;
             s.ElvishFont = elvenFont.SelectedIndex;
             s.Direction = direction.SelectedIndex; s.Effect = effect.SelectedIndex; s.Curved = curved.Checked; s.Joined = letters.SelectedIndex == 1;
             s.Bold = bold.Checked; s.Italic = italic.Checked;
@@ -3148,7 +5260,7 @@ class SettingsForm : Form
         download.Click += delegate { get(style.SelectedIndex); };
         addFile.Click += delegate { add(style.SelectedIndex); };
 
-        foreach (var box in new[] { mode, set, fonts, direction, effect, letters, textMode }) box.SelectedIndexChanged += refresh;
+        foreach (var box in new[] { mode, set, fonts, direction, effect, letters, textMode, windows }) box.SelectedIndexChanged += refresh;
         foreach (var bar in new[] { speed, density, size }) bar.ValueChanged += refresh;
         style.SelectedIndexChanged += switched;
         classic.CheckedChanged += switched;
@@ -3156,11 +5268,14 @@ class SettingsForm : Form
         holo.CheckedChanged += switched;
         stone.CheckedChanged += switched;
         tube.CheckedChanged += switched;
+        hacker.CheckedChanged += switched;
+        vibe.CheckedChanged += switched;
         own.CheckedChanged += switched;
         custom.TextChanged += refresh;
         bold.CheckedChanged += refresh;
         italic.CheckedChanged += refresh;
         curved.CheckedChanged += refresh;
+        varied.CheckedChanged += refresh;
         color.BackColorChanged += refresh;
         back.BackColorChanged += refresh;
         Load += switched; // after DPI scaling, so the preview has its final size
@@ -3182,7 +5297,7 @@ class SettingsForm : Form
     static void Credit(LinkLabel label, string description, string credit, string author)
     {
         label.Text = description == null ? credit : description + "\n" + credit;
-        label.LinkArea = new LinkArea(label.Text.IndexOf(author), author.Length);
+        label.LinkArea = new LinkArea(label.Text.LastIndexOf(author), author.Length);
     }
 
     RadioButton Radio(string text, int y, bool selected)
