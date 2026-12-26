@@ -2,9 +2,8 @@
 *.scr
 *.otf
 *.ttf
-AlcarinTengwar-OFL.txt
-# Tengwar Artano is included, see the note in GlyphfallSaver.cs
-!TengwarArtano.ttf
+# Alcarin Tengwar is under the SIL Open Font License
+!AlcarinTengwar-Regular.ttf
 # Aurebesh AF is public domain (CC0)
 !AurebeshAF-Canon.otf
 # Calligraphy Dragon Runes is under the SIL Open Font License, see the note in GlyphfallSaver.cs

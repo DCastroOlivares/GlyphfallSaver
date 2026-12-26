@@ -33,7 +33,7 @@ powershell -ExecutionPolicy Bypass -File .\compilar.ps1
 ## Instalar
 
 1. Descarga `GlyphfallSaver-…-Setup.exe` de la [última versión](https://github.com/DCastroOlivares/GlyphfallSaver/releases/latest) y ábrelo.
-2. Pulsa **Instalar**. No pide permisos de administrador: se instala solo para tu usuario, con todas las fuentes menos Matrix Code NFI.
+2. Pulsa **Instalar**. No pide permisos de administrador: se instala solo para tu usuario, con todas las fuentes menos Matrix Code NFI y Tengwar Artano.
 3. Cambia el modo y los colores desde «GlyphfallSaver», en el menú Inicio.
 
 El instalador no está firmado, así que Windows puede avisar de que no reconoce la aplicación. Para comprobar el archivo, compara su huella con la que aparece en la página de la versión: `Get-FileHash .\GlyphfallSaver-*-Setup.exe`.
@@ -60,10 +60,11 @@ Los archivos de fuentes van en la carpeta `fonts`, junto a `GlyphfallSaver.scr`.
 La opción de fuente «Clásica» usa **Matrix Code NFI** si está instalada o si su archivo `.otf` está en `fonts`;
 si no, usa MS Gothic.
 
-La opción «Élfica (Tengwar)» usa [Alcarin Tengwar](https://github.com/Tosche/Alcarin-Tengwar), de Toshi Omagari
-(SIL Open Font License 1.1), si está instalada o en `fonts`.
+La opción «Élfica (Alcarin)» usa Alcarin Tengwar, incluida en este repositorio.
 
-La opción «Holograma (Aurebesh)» usa Aurebesh AF, incluida en este repositorio.
+La opción «Élfica (Artano)» usa Tengwar Artano si está instalada o en `fonts`; si no, usa Alcarin Tengwar.
+
+La opción «Holograma (Aurebesh)» usa Aurebesh AF, también incluida.
 
 La opción «Piedra (runas)» usa Calligraphy Dragon Runes, también incluida.
 
@@ -78,9 +79,10 @@ y añadir el archivo descargado (también en `.zip`).
 
 ## Créditos
 
+[Alcarin Tengwar](https://github.com/Tosche/Alcarin-Tengwar), de Toshi Omagari, con la [SIL Open Font License 1.1](fonts/AlcarinTengwar-OFL.txt). Incluida.
+
 [Tengwar Artano](https://github.com/shankarsivarajan/TengwarArtano), de Shankar Sivarajan, con trazos de *Tengwar Annatar Italic*
-de Johan Winge. Su repositorio no indica licencia; se incluye mientras ningún titular pida lo contrario.
-Si eres titular de derechos y quieres que se retire, abre una incidencia.
+de Johan Winge. Su repositorio no indica licencia. No incluida.
 
 [Aurebesh AF](https://aurekfonts.github.io/?font=AurebeshAF), de AurekFonts, cedida al dominio público (CC0). Incluida.
 

@@ -149,11 +149,11 @@ public class Settings
         // The film font keeps its katakana on lowercase letters and punctuation; capitals are plain Latin.
         if (CharSet == 0 && FontName == "" && Fonts.FilmAvailable)
             return "abcdefghijklmnopqrstuvwxyz{|}!\"#$%&'()*+,-./:;<=>?[\\]^0123456789Z";
-        if (CharSet == 0 && ((FontName == Elvish && Fonts.ElvishAvailable) || (FontName == Calligraphic && Fonts.ArtanoAvailable)))
+        if (CharSet == 0 && IsElvish(FontName) && (Fonts.ElvishAvailable || (FontName == Calligraphic && Fonts.ArtanoAvailable)))
         {
-            var tengwar = new StringBuilder(); // ConScript Unicode Registry code points
+            var tengwar = new StringBuilder(); // letters and digits, in the Free Tengwar mapping of both fonts
             for (char c = '\uE000'; c <= '\uE02B'; c++) tengwar.Append(c);
-            for (char c = '\uE060'; c <= '\uE069'; c++) tengwar.Append(c);
+            for (char c = '\uE070'; c <= '\uE079'; c++) tengwar.Append(c);
             return tengwar.ToString();
         }
         // Letters without C, then the runes for pairs of letters, which are on the digits.
@@ -186,7 +186,7 @@ public class Settings
             p.Effect = 2;
             p.TextMode = 1;
             p.Joined = true;
-            p.Italic = ElvishFont == 0; // Artano is already slanted
+            p.Italic = ElvishFont == 0 || !Fonts.ArtanoAvailable; // Artano is already slanted; without it Alcarin is used
             p.Color = Color.FromArgb(255, 170, 30);
             p.Speed = 3;
             p.Density = 6;
@@ -340,7 +340,7 @@ static class Reports
         "Water and air for ## days\nAll quiet tonight\nEnd of transmission";
 }
 
-// Approximate letter-by-letter transcription of Spanish or English text into Tengwar (ConScript Unicode code points).
+// Approximate letter-by-letter transcription of Spanish or English text into Tengwar (code points of the Free Tengwar mapping).
 // Vowels are marks over the previous consonant, or over a short carrier when there is none.
 static class Tengwar
 {
@@ -421,7 +421,7 @@ static class Tengwar
             { sign = c == 'q' ? "\uE003" : "\uE007"; i++; }
             else if (c == 'c' && "ei".IndexOf(next) >= 0) sign = "\uE008";
             else if (c == 'g' && "ei".IndexOf(next) >= 0) sign = "\uE00B";
-            else if (c >= '0' && c <= '9') sign = ((char)(0xE060 + c - '0')).ToString();
+            else if (c >= '0' && c <= '9') sign = ((char)(0xE070 + c - '0')).ToString();
             else
             {
                 int at = "tpckqdbgfvjnm\u0001wyrlszhx".IndexOf(c);
@@ -1271,7 +1271,7 @@ static class Fonts
         return names;
     }
 
-    // Toshi Omagari's Tengwar font, SIL Open Font License 1.1.
+    // Toshi Omagari's Tengwar font, SIL Open Font License 1.1. Included with this project.
     public const string Elvish = "Alcarin Tengwar";
     public const string ElvishAuthor = "Toshi Omagari";
     public const string ElvishPage = "https://github.com/Tosche/Alcarin-Tengwar";
@@ -1330,9 +1330,8 @@ static class Fonts
         get { return (newsAvailable ?? (newsAvailable = Find(News, "NewsCycle"))).Value; }
     }
 
-    // TENGWAR ARTANO - REMOVE ON REQUEST. By Shankar Sivarajan, with glyphs from Johan Winge's Tengwar Annatar Italic.
-    // Its repository states no license; it is included until a rights holder asks otherwise. To withdraw it:
-    // delete fonts/TengwarArtano.ttf, its "!" line in .gitignore, this block, Settings.Calligraphic and the README credit.
+    // By Shankar Sivarajan, with glyphs from Johan Winge's Tengwar Annatar Italic. Its repository states no license,
+    // so it is not included: the user can download it from there. Without it, Alcarin Tengwar is used.
     public const string Artano = "Tengwar Artano";
     public const string ArtanoAuthor = "Shankar Sivarajan";
     public const string ArtanoPage = "https://github.com/shankarsivarajan/TengwarArtano";

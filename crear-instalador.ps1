@@ -3,13 +3,13 @@ $ErrorActionPreference = 'Stop'
 & "$PSScriptRoot\compilar.ps1"
 if ($LASTEXITCODE) { throw 'GlyphfallSaver.cs does not compile.' }
 
-# Matrix Code NFI may not be redistributed: only the files listed here are packed.
-$files = 'GlyphfallSaver.scr', 'LICENSE', 'LICENCIA.md', 'fonts/AlcarinTengwar-Regular.ttf', 'fonts/AlcarinTengwar-OFL.txt', 'fonts/TengwarArtano.ttf',
+# Matrix Code NFI and Tengwar Artano have no permission to be redistributed: only the files listed here are packed.
+$files = 'GlyphfallSaver.scr', 'LICENSE', 'LICENCIA.md', 'fonts/AlcarinTengwar-Regular.ttf', 'fonts/AlcarinTengwar-OFL.txt',
     'fonts/AurebeshAF-Canon.otf', 'fonts/CalligraphyDragonRunes_Medi.ttf', 'fonts/CalligraphyDragonRunes-OFL.txt',
     'fonts/VT323-Regular.ttf', 'fonts/VT323-OFL.txt', 'fonts/JetBrainsMono-Regular.ttf', 'fonts/JetBrainsMono-OFL.txt',
     'fonts/NewsCycle-Bold.ttf', 'fonts/NewsCycle-OFL.txt'
 foreach ($f in $files) {
-    if (!(Test-Path "$PSScriptRoot\$f")) { throw "$f is missing. Alcarin Tengwar is downloaded from the settings window of the screensaver." }
+    if (!(Test-Path "$PSScriptRoot\$f")) { throw "$f is missing." }
 }
 
 # The version is written once, in GlyphfallSaver.cs.

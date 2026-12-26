@@ -33,7 +33,7 @@ powershell -ExecutionPolicy Bypass -File .\compilar.ps1
 ## Install
 
 1. Download `GlyphfallSaver-…-Setup.exe` from the [latest release](https://github.com/DCastroOlivares/GlyphfallSaver/releases/latest) and open it.
-2. Press **Install**. It needs no administrator rights: it is installed only for your user, with every font except Matrix Code NFI.
+2. Press **Install**. It needs no administrator rights: it is installed only for your user, with every font except Matrix Code NFI and Tengwar Artano.
 3. Change the mode and the colors from "GlyphfallSaver" in the Start menu.
 
 The installer is not signed, so Windows may warn that it does not recognize the app. To check the file, compare its hash with the one on the release page: `Get-FileHash .\GlyphfallSaver-*-Setup.exe`.
@@ -68,8 +68,8 @@ The window appears in Spanish if Windows is in Spanish, and in English for any o
 Font files go in the `fonts` folder, next to `GlyphfallSaver.scr`.
 
 - **Classic** uses Matrix Code NFI if it is installed or its `.otf` file is in `fonts`; otherwise it uses MS Gothic.
-- **Elvish (Alcarin)** uses Alcarin Tengwar if it is installed or in `fonts`.
-- **Elvish (Artano)** uses Tengwar Artano, which is included in this repository.
+- **Elvish (Alcarin)** uses Alcarin Tengwar, which is included in this repository.
+- **Elvish (Artano)** uses Tengwar Artano if it is installed or in `fonts`; otherwise it uses Alcarin Tengwar.
 - **Hologram (Aurebesh)** uses Aurebesh AF, also included.
 - **Stone (runes)** uses Calligraphy Dragon Runes, also included.
 - **Terminal (VT323)** uses VT323, also included.
@@ -81,16 +81,15 @@ and add a file you have downloaded (`.zip` works too). If a font has no katakana
 
 ## Credits
 
-- [Tengwar Artano](https://github.com/shankarsivarajan/TengwarArtano) by Shankar Sivarajan, with glyphs from Johan Winge's *Tengwar Annatar Italic*.
-  Its repository states no license; it is included until a rights holder asks otherwise.
-  If you hold the rights and want it removed, please open an issue.
+- [Alcarin Tengwar](https://github.com/Tosche/Alcarin-Tengwar) by Toshi Omagari, [SIL Open Font License 1.1](fonts/AlcarinTengwar-OFL.txt). Included.
 - [Aurebesh AF](https://aurekfonts.github.io/?font=AurebeshAF) by AurekFonts, dedicated to the public domain (CC0). Included.
 - [Calligraphy Dragon Runes](https://fontlibrary.org/en/font/fountain-pen-dragon-runes), published by hiith under the
   [SIL Open Font License 1.1](fonts/CalligraphyDragonRunes-OFL.txt). Included. The alphabet it draws was designed by Bethesda Softworks.
 - [VT323](https://fonts.google.com/specimen/VT323) by Peter Hull, [SIL Open Font License 1.1](fonts/VT323-OFL.txt). Included.
 - [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) by JetBrains, [SIL Open Font License 1.1](fonts/JetBrainsMono-OFL.txt). Included.
 - [News Cycle](https://fonts.google.com/specimen/News+Cycle) by Nathan Willis, [SIL Open Font License 1.1](fonts/NewsCycle-OFL.txt). Included.
-- [Alcarin Tengwar](https://github.com/Tosche/Alcarin-Tengwar) by Toshi Omagari, SIL Open Font License 1.1. Not included.
+- [Tengwar Artano](https://github.com/shankarsivarajan/TengwarArtano) by Shankar Sivarajan, with glyphs from Johan Winge's *Tengwar Annatar Italic*.
+  Its repository states no license. Not included.
 - [Matrix Code NFI](https://www.fontspace.com/matrix-code-nfi-font-f11467) © 2003 Norfok Incredible Font Design.
   Free for private use; commercial use requires buying a license from the author. Not included.
 
