@@ -1,0 +1,6 @@
+*.scr
+*.otf
+*.ttf
+AlcarinTengwar-OFL.txt
+# Tengwar Artano is included, see the note in GlyphfallSaver.cs
+!TengwarArtano.ttf
