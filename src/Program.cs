@@ -6,7 +6,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("GlyphfallSaver")]
 [assembly: AssemblyProduct("GlyphfallSaver")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Daniel Castro Olivares")]
-[assembly: AssemblyVersion("1.0.0")]
+[assembly: AssemblyVersion("1.0.1")]
 
 static class Program
 {
