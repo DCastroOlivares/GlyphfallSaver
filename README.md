@@ -2,7 +2,7 @@
 
 **English** | [Español](README.es.md)
 
-Animated writing screensaver (falling code, Elvish script traced by fire, holographic reports and runes carved in stone) for Windows 10 and 11. A single C# file, no dependencies.
+Animated writing screensaver (falling code, Elvish script traced by fire, holographic reports, runes carved in stone and a retro terminal) for Windows 10 and 11. A single C# file, no dependencies.
 
 ![Preview](images/vista-previa.png)
 
@@ -11,6 +11,8 @@ Animated writing screensaver (falling code, Elvish script traced by fire, hologr
 ![Hologram](images/vista-holograma.png)
 
 ![Stone runes](images/vista-runas.png)
+
+![Retro terminal](images/vista-terminal.png)
 
 ## Build
 
@@ -27,15 +29,15 @@ If you move or delete the file, Windows stops showing the screensaver.
 
 ## Options
 
-In *Screen Saver Settings* > **Settings**, choose "Classic code", "Elvish engraving", "Hologram", "Stone runes" or "Custom".
+In *Screen Saver Settings* > **Settings**, choose "Classic code", "Elvish engraving", "Hologram", "Stone runes", "Retro terminal" or "Custom".
 "Custom" can recreate any of the other modes and lets you adjust:
 
 - **Motion:** speed, density and direction.
-- **Style:** rain with a trail, soft engraving, fire with embers, a hologram with flicker and interference on a lit or plain backdrop, or glowing runes that carve themselves in stone.
+- **Style:** rain with a trail, soft engraving, fire with embers, a hologram with flicker and interference on a lit or plain backdrop, glowing runes that carve themselves in stone, or an old monitor with scan lines, a blinking cursor and an optionally curved screen.
 - **Letters:** size, bold, italic, and spacing on a grid or joined like handwriting (horizontal only).
 - **Color:** background (the tint of the rock in the stone style), and letters in a single color, cycling, or a rainbow with one color per letter.
-- **Font:** classic, Elvish, Aurebesh, stone runes, or custom (a system font or a .ttf/.otf file).
-- **Text:** random, an original Elvish tale, original hologram reports, original verses for the runes, or your own, with an approximate transcription into Tengwar or runes.
+- **Font:** classic, Elvish, Aurebesh, stone runes, terminal, or custom (a system font or a .ttf/.otf file).
+- **Text:** random, an original Elvish tale, original hologram reports, original verses for the runes, original terminal logs, or your own, with an approximate transcription into Tengwar or runes.
 - **Characters:** those of the font, binary, letters and numbers, or your own.
 
 You can also show it on every monitor or only on the main one. The window has a live preview, and **View full screen** shows your current choices on your monitors without saving them.
@@ -51,8 +53,9 @@ Font files go in the `fonts` folder, next to `GlyphfallSaver.scr`.
 - **Elvish (Artano)** uses Tengwar Artano, which is included in this repository.
 - **Hologram (Aurebesh)** uses Aurebesh AF, also included.
 - **Stone (runes)** uses Calligraphy Dragon Runes, also included.
+- **Terminal (VT323)** uses VT323, also included.
 
-If a font is missing, the settings window lets you download Alcarin Tengwar, Tengwar Artano, Aurebesh AF or Calligraphy Dragon Runes, open the Matrix Code NFI website,
+If a font is missing, the settings window lets you download Alcarin Tengwar, Tengwar Artano, Aurebesh AF, Calligraphy Dragon Runes or VT323, open the Matrix Code NFI website,
 and add a file you have downloaded (`.zip` works too). If a font has no katakana, choose "Letters and numbers".
 
 ## Credits
@@ -63,6 +66,7 @@ and add a file you have downloaded (`.zip` works too). If a font has no katakana
 - [Aurebesh AF](https://aurekfonts.github.io/?font=AurebeshAF) by AurekFonts, dedicated to the public domain (CC0). Included.
 - [Calligraphy Dragon Runes](https://fontlibrary.org/en/font/fountain-pen-dragon-runes), published by hiith under the
   [SIL Open Font License 1.1](fonts/CalligraphyDragonRunes-OFL.txt). Included. The alphabet it draws was designed by Bethesda Softworks.
+- [VT323](https://fonts.google.com/specimen/VT323) by Peter Hull, [SIL Open Font License 1.1](fonts/VT323-OFL.txt). Included.
 - [Alcarin Tengwar](https://github.com/Tosche/Alcarin-Tengwar) by Toshi Omagari, SIL Open Font License 1.1. Not included.
 - [Matrix Code NFI](https://www.fontspace.com/matrix-code-nfi-font-f11467) © 2003 Norfok Incredible Font Design.
   Free for private use; commercial use requires buying a license from the author. Not included.
