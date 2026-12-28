@@ -61,7 +61,7 @@ In *Screen Saver Settings* > **Settings**, choose "Classic code", "Elvish engrav
 - **Text:** random, an original Elvish tale, original hologram reports, original verses for the runes, original terminal logs, "Lorem ipsum", invented hacker programs, original chats with the assistant, original star chronicles, or your own (one paragraph per line, titles starting with ">"), with an approximate transcription into Tengwar or runes.
 - **Characters:** those of the font, binary, letters and numbers, or your own.
 
-You can also show it on every monitor or only on the main one. The window has a live preview, and **View full screen** shows your current choices on your monitors without saving them.
+You can also show it on every monitor or only on the main one. The window has a live preview, and **View full screen** shows your current choices on your monitors without saving them. The version, the author and a link to this project are at the bottom.
 
 The window appears in Spanish if Windows is in Spanish, and in English for any other language.
 

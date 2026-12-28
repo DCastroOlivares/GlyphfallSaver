@@ -7,6 +7,7 @@ using System.Windows.Forms;
 class SettingsForm : Form
 {
     const int OwnLength = 4000;
+    const string Project = "https://github.com/DCastroOlivares/GlyphfallSaver";
     readonly Panel options = new Panel { Location = new Point(0, 194), Size = new Size(360, 446) };
 
     public SettingsForm()
@@ -16,7 +17,7 @@ class SettingsForm : Form
         Font = new Font("Segoe UI", 9f);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(820, 690);
+        ClientSize = new Size(820, 714);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -181,6 +182,12 @@ class SettingsForm : Form
         Controls.Add(full);
         var ok = new Button { Text = Language.T("Aceptar", "OK"), Location = new Point(635, 650), Size = new Size(80, 27) };
         var cancel = new Button { Text = Language.T("Cancelar", "Cancel"), Location = new Point(725, 650), Size = new Size(80, 27), DialogResult = DialogResult.Cancel };
+
+        // Who made the screen saver, and where to find it.
+        var about = new LinkLabel { Location = new Point(12, 686), AutoSize = true, ForeColor = SystemColors.GrayText };
+        Credit(about, null, "GlyphfallSaver " + GetType().Assembly.GetName().Version.ToString(3) + Language.T(", de ", ", by ") + "Daniel Castro Olivares. " + Language.T("Proyecto en GitHub", "Project on GitHub"), Language.T("Proyecto en GitHub", "Project on GitHub"));
+        about.LinkClicked += delegate { Open(Project); };
+        Controls.Add(about);
 
         // The fonts with an author to credit, in the order of the "Fuente" list.
         string[] names = { Fonts.Film, Fonts.Elvish, Fonts.Artano, Fonts.Aurebesh, Fonts.Runes, Fonts.Terminal, Fonts.Code, Fonts.News };
